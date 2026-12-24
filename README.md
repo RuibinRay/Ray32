@@ -85,9 +85,10 @@ Every room has its own "How it works" (what it is, how it is built, one honest n
 | `node trailer/shots.mjs wide` / `tall` | Films the trailer's clips; `stale` lists those older than their room |
 | `node trailer/render.mjs wide` / `tall` | The film in 16:9 and 9:16; `--from 18 --to 20` draws only those seconds again |
 | `node trailer/web.mjs` | The light copies the website plays, `assets/trailer.mp4` and `assets/trailer-tall.mp4`, with their still pictures, and `src/film.js`, which tells the site where the button at the end of the film is. Then `node tools/build.mjs` |
-| `node trailer/measure.mjs wide` / `tall` / a file | What a finished film really is: size, length, loudness and its loudest moment, silences, stretches where nothing moves, cuts, each compared with the plan |
+| `node trailer/measure.mjs wide` / `tall` / a file | What a finished film really is: size, length, loudness and its loudest moment, silences, stretches where nothing moves, cuts, each compared with the plan. `minute` measures the long cut |
 | `node trailer/shorts.mjs film` / `look` / `draw` | Twelve seconds of one room, upright, with the trailer's music: film the room, look at single pictures, write the clip to `trailer/out/shorts/` |
 | `node trailer/address.mjs film` / `wall` / `look` / `draw` | The second film, "This is a web page.", 26 seconds in 16:9 and 9:16: new takes, the 32 previews as one wall, single pictures, the finished film `trailer/out/address-wide.mp4` and `-tall.mp4`. Its music: `node trailer/address-score.mjs` |
+| `node trailer/minute.mjs film` / `wall` / `look` / `draw` / `again` / `sound` / `send` | The long 16:9 cut of it: 64 seconds, all 32 rooms in full size, one pointer through the whole film, 2560 x 1440 at 60 pictures a second. `film full` takes the rooms with picture and sound, `node trailer/minute-score.mjs full` makes the music from the same plan, `draw full` writes `trailer/out/minute-full.mp4`, `again full 22-24,38-40` draws only these seconds anew, `sound full` puts new music under it without drawing it again, `send` a 1080p copy under 30 MB. The thinking behind it: `trailer/TREATMENT-minute.md` |
 
 Filming never misses a frame: with `?cap` in the address a room only moves when it is told to, one sixtieth of a second at a time, with fixed random numbers.
 

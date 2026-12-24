@@ -2,13 +2,16 @@
  * What a finished film really is, measured on the file itself: size, speed, length, loudness, the loudest moment,
  * silences, stretches where nothing moves, and the cuts against the plan.
  *   node trailer/measure.mjs wide          trailer/out/wide.mp4 against timeline.mjs
- *   node trailer/measure.mjs some/clip.mp4 any other film, without the plan
+ *   node trailer/measure.mjs minute        trailer/out/minute-full.mp4 against minute.mjs
+ *   node trailer/measure.mjs some/clip.mp4 any other film, without the plan. Add --as minute to compare a copy with that plan
  */
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CLIPS, DUR, QUIET, DROP, FPS } from './timeline.mjs';
-const what = process.argv[2] || 'wide', plan = ['wide', 'tall'].includes(what), file = plan ? path.join(import.meta.dirname, 'out', what + '.mp4') : what;
+import * as first from './timeline.mjs';
+import * as minute from './minute.mjs';
+const what = process.argv[2] || 'wide', as = process.argv.includes('--as') ? process.argv[process.argv.indexOf('--as') + 1] : what, plan = ['wide', 'tall', 'minute'].includes(as), file = ['wide', 'tall', 'minute'].includes(what) ? path.join(import.meta.dirname, 'out', what === 'minute' ? 'minute-full.mp4' : what + '.mp4') : what;
+const { DUR, DROP, FPS } = as === 'minute' ? minute : first, CLIPS = as === 'minute' ? [...minute.CUTS, { id: 'end', at: DROP }] : first.CLIPS, QUIET = as === 'minute' ? minute.WIPE + minute.PATH.length * minute.KEY + .16 : first.QUIET;
 const run = (...a) => new Promise((ok) => { const p = spawn('ffmpeg', ['-hide_banner', '-nostats', '-i', file, ...a, '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] }); let e = ''; p.stderr.on('data', (d) => (e += d)); p.on('close', () => ok(e)); });
 const num = (re, s) => [...s.matchAll(re)].map((m) => +m[1]);
 
@@ -25,7 +28,7 @@ if (au) {
   const end = loud.slice(loud.lastIndexOf('Summary')), I = num(/I:\s+(-?[\d.]+) LUFS/g, end)[0], TP = num(/Peak:\s+(-?[\d.]+) dBFS/g, end)[0], LRA = num(/LRA:\s+(-?[\d.]+) LU/g, end)[0];
   const M = [...loud.matchAll(/t:\s*([\d.]+)\s+TARGET.*?M:\s*(-?[\d.]+|nan)/g)].map((m) => [+m[1], +m[2]]).filter((m) => m[1] > -100), top = M.reduce((a, b) => (b[1] > a[1] ? b : a), [0, -99]);
   console.log(`loudness ${I} LUFS ${Math.abs(I + 14) <= 1 ? 'ok' : 'OUT OF RANGE'}, true peak ${TP} dBTP ${TP <= -1 ? 'ok' : 'TOO HIGH'}, range ${LRA} LU, loudest 0.4 s ends at ${top[0].toFixed(1)} s with ${top[1]} LUFS`);
-  const a = num(/silence_start: (-?[\d.]+)/g, quiet), b = num(/silence_end: ([\d.]+)/g, quiet); console.log('silent: ' + (a.map((x, i) => `${Math.max(0, x).toFixed(2)} to ${(b[i] ?? dur).toFixed(2)}`).join(', ') || 'never') + (plan ? `   (planned ${QUIET} to ${DROP})` : ''));
+  const a = num(/silence_start: (-?[\d.]+)/g, quiet), b = num(/silence_end: ([\d.]+)/g, quiet); console.log('silent: ' + (a.map((x, i) => `${Math.max(0, x).toFixed(2)} to ${(b[i] ?? dur).toFixed(2)}`).join(', ') || 'never') + (plan ? `   (planned ${QUIET.toFixed(2)} to ${DROP})` : ''));
 }
 { const a = num(/freeze_start: ([\d.]+)/g, frozen), b = num(/freeze_end: ([\d.]+)/g, frozen); console.log('nothing moves: ' + (a.map((x, i) => `${x.toFixed(2)} to ${(b[i] ?? dur).toFixed(2)}`).join(', ') || 'never')); }
 const seen = num(/pts_time:([\d.]+)/g, cuts);
