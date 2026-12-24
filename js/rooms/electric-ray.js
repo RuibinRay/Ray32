@@ -1,5 +1,5 @@
 /* RAY[32]. The readable source is in src/. */
-import{a as xt,b as pt}from"../chunks/chunk-DZGBJJAS.js";import{e as ht,f as vt,g as mt}from"../chunks/chunk-H6G6ATSU.js";import{B as X,E as ze,F as je,G as fe,J as ft,L as dt,b as Fe,c as ve,d as z,f as _e,g as me,j as ct,k as st,l as L,u as it,v as ut,w as lt,y as Ve,z as J}from"../chunks/chunk-XTYT5S2U.js";var kt=`
+import{a as xt,b as pt}from"../chunks/chunk-DZGBJJAS.js";import{e as ht,f as vt,g as mt}from"../chunks/chunk-VUJGEDP3.js";import{B as X,E as ze,H as je,I as fe,L as ft,N as dt,b as Fe,c as ve,d as z,f as _e,g as me,j as ct,k as st,l as L,u as it,v as ut,w as lt,y as Ve,z as J}from"../chunks/chunk-C6C65P2L.js";var kt=`
 uniform vec4 uSeg[96]; uniform vec3 uCount; uniform vec2 uRes;
 float shape(vec2 p, int a, int b){
   float d = 1e9, s = 1.; for (int i = a; i < b; i++) { vec2 u = uSeg[i].xy, v = uSeg[i].zw, e = v - u, w = p - u; vec2 q = w - e * clamp(dot(w, e) / dot(e, e), 0., 1.); d = min(d, dot(q, q));

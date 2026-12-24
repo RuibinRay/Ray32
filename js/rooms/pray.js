@@ -1,5 +1,5 @@
 /* RAY[32]. The readable source is in src/. */
-import{e as Et,f as St,g as ce}from"../chunks/chunk-H6G6ATSU.js";import{A as Rt,B as H,E as te,F as at,G as ie,J as Ce,L as At,c as L,d as g,f as b,g as V,k as ot,l as B,u as wt,v as gt,w as bt,y as Re,z as O}from"../chunks/chunk-XTYT5S2U.js";var zt=`
+import{e as Et,f as St,g as ce}from"../chunks/chunk-VUJGEDP3.js";import{A as Rt,B as H,E as te,H as at,I as ie,L as Ce,N as At,c as L,d as g,f as b,g as V,k as ot,l as B,u as wt,v as gt,w as bt,y as Re,z as O}from"../chunks/chunk-C6C65P2L.js";var zt=`
 uniform vec3 uEye; uniform mat3 uView; uniform vec2 uRes; uniform float uLens, uMirror, uT; uniform int uK; ${te.hash}${te.noise}
 void eye(vec2 fc, out vec3 ro, out vec3 rd){ rd = normalize(uView * vec3((fc * 2. - uRes) / uRes.y * uLens, 1.)); ro = uEye; if (uMirror > .5) { ro.y = -ro.y; rd.y = -rd.y; } }`,Yt=`
 uniform float uShore;

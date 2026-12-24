@@ -1,5 +1,5 @@
 /* RAY[32]. The readable source is in src/. */
-import{a as De,e as Oe,f as We,g as J}from"../chunks/chunk-H6G6ATSU.js";import{A as le,B as Gt,C as Ce,E as he,F as Le,G as I,H as Fe,J as nt,K as _e,L as Be,N as X,c as Y,g as Yt,m as Et,u as Re,x as Ne,y as bt,z as kt}from"../chunks/chunk-XTYT5S2U.js";var tt=3,lt=4,Mt=56,fo=he.hash+`
+import{a as De,e as Oe,f as We,g as J}from"../chunks/chunk-VUJGEDP3.js";import{A as le,B as Gt,C as Ce,E as he,H as Le,I,J as Fe,L as nt,M as _e,N as Be,P as X,c as Y,g as Yt,m as Et,u as Re,x as Ne,y as bt,z as kt}from"../chunks/chunk-C6C65P2L.js";var tt=3,lt=4,Mt=56,fo=he.hash+`
 float h(vec2 i, float n){ return hash12(mod(i, n) + n * 1.73); }
 float vn(vec2 p, float n){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i, n), h(i + vec2(1,0), n), f.x), mix(h(i + vec2(0,1), n), h(i + vec2(1,1), n), f.x), f.y); }
 float fb(vec2 uv, float n, int k){ float a = .5, s = 0., t = 0.; for (int i = 0; i < k; i++) { s += a * vn(uv * n, n); t += a; n *= 2.; a *= .52; } return clamp((s / t - .5) * 1.55 + .5, 0., 1.); }

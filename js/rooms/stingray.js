@@ -1,5 +1,5 @@
 /* RAY[32]. The readable source is in src/. */
-import{a as lt}from"../chunks/chunk-DZGBJJAS.js";import{e as Bt,f as Ct,g as rt}from"../chunks/chunk-H6G6ATSU.js";import{B as P,E as T,G as it,J as ee,K as It,L as Lt,c as U,d as he,k as Nt,u as St,x as Tt,y as N,z as K}from"../chunks/chunk-XTYT5S2U.js";var ft=290,te=28,Ut=54,co="uniform vec2 win; uniform float m; vec2 fuv(vec2 p){ return (p + m) / (win + 2. * m); }",io=`uniform sampler2D tW; uniform vec4 drop[14]; uniform int drops; uniform vec4 seg; uniform vec2 brush; uniform float cell;
+import{a as lt}from"../chunks/chunk-DZGBJJAS.js";import{e as Bt,f as Ct,g as rt}from"../chunks/chunk-VUJGEDP3.js";import{B as P,E as T,I as it,L as ee,M as It,N as Lt,c as U,d as he,k as Nt,u as St,x as Tt,y as N,z as K}from"../chunks/chunk-C6C65P2L.js";var ft=290,te=28,Ut=54,co="uniform vec2 win; uniform float m; vec2 fuv(vec2 p){ return (p + m) / (win + 2. * m); }",io=`uniform sampler2D tW; uniform vec4 drop[14]; uniform int drops; uniform vec4 seg; uniform vec2 brush; uniform float cell;
 void main(){
   ivec2 c = ivec2(gl_FragCoord.xy), z = textureSize(tW, 0) - 1;
   #define T(X, Y) texelFetch(tW, clamp(c + ivec2(X, Y), ivec2(0), z), 0).x

@@ -4,7 +4,7 @@
  */
 import Lenis from 'lenis';
 import { THREE } from './engine/three.js';
-import { Stage, CAP, calm, store } from './engine/stage.js';
+import { Stage, CAP, calm, store, ticker, params } from './engine/stage.js';
 import { switches, markSeen, start } from './engine/frame.js';
 import { sound } from './engine/audio.js';
 import { goIn } from './engine/reel.js';
@@ -131,6 +131,20 @@ start(async () => {
     const away = smooth(N - 0.62, N - 0.2, walkT); caption.style.opacity = away > 0 ? 1 - away : ''; caption.style.pointerEvents = away > .5 ? 'none' : '';
     intro.style.opacity = 1 - smooth(0.02, 0.2, p); intro.style.visibility = p > 0.2 ? 'hidden' : ''; const k = p < 0.55 || through; if (k !== dark && !under) { dark = k; document.body.dataset.ink = k ? 'light' : 'dark'; }
   });
+  /* ---- nobody there? Then the page walks by itself: through the prism, from room to room, and from the last one back to the light.
+     Any touch, key, wheel or movement of the mouse takes over; some seconds later it goes on from wherever you are */
+  if (lenis && !params.has('stay')) {
+    let quiet = 0, need = HIT + 1.9, walking = false; const mine = () => { quiet = 0; need = 7; walking = false; };
+    for (const k of ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'pointermove', 'keydown']) addEventListener(k, (e) => { if (e.isTrusted) mine(); }, { passive: true, capture: true });
+    ticker((dt) => {
+      const s = S(); if (calm() || through || touching || s > stops[N] + .3 || document.activeElement?.matches?.(':focus-visible')) { quiet = 0; return; }
+      if (settling) return; if ((quiet += dt) < need) return;
+      const i = stops.findIndex((q) => q > s + .12); quiet = 0; need = 2.3; walking = true; lastInput = 9;
+      if (i >= 0) { to(stops[i], i === 1 ? 3.6 : 1.5); return; }
+      /* after the last room it gets dark for a moment, and the light comes in again. Running back past 32 colours would flicker */
+      need = HIT + 3; stage.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'ease-in', fill: 'forwards' }).onfinish = (e) => { if (walking) { lenis.scrollTo(0, { immediate: true, force: true }); lit = 0; struck = false; } requestAnimationFrame(() => { stage.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 }); e.target.cancel(); }); };
+    });
+  }
   list();
   /* the film: the upright cut on a phone, sound and all, once somebody asks for it */
   const film0 = $('#film'), v = $('#trailer');

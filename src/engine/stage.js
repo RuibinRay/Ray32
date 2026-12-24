@@ -5,6 +5,7 @@
  */
 import { clamp } from './math.js';
 import { busy, warm, nowRunning } from './gl.js';
+import { guard } from './alive.js';
 
 export const params = new URLSearchParams(location.search);
 export const CAP = params.has('cap');
@@ -69,6 +70,7 @@ export class Stage {
   constructor({ host = document.getElementById('stage'), canvas = document.createElement('canvas'), dpr = 2, min = 0.45, adaptive = true, budget = 6, touch = 'none' } = {}) {
     this.host = host; this.canvas = canvas; this.dprMax = dpr; this.min = min; this.adaptive = adaptive && !CAP; this.budget = budget;
     if (!canvas.parentNode) host.appendChild(canvas);
+    if (!CAP && document.body.dataset.room !== 'cathode-ray') guard(canvas);   // that room runs strangers' shaders and has its own answer
     canvas.style.touchAction = touch;
     if (!CAP) canvas.classList.add('unseen');       // an opaque canvas is black until something is drawn on it
     this.t = 0; this.dt = 1 / 60; this.frame = 0; this.scale = 1; this.timers = []; this.resizers = [];

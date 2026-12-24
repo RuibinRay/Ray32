@@ -1,5 +1,5 @@
 /* RAY[32]. The readable source is in src/. */
-import{a as qt,b as zt}from"../chunks/chunk-DZGBJJAS.js";import{e as kt,f as Ct,g as nt}from"../chunks/chunk-H6G6ATSU.js";import{A as Pt,B as tt,E as ot,F as wt,H as at,J as We,L as Mt,b as L,c as D,d as X,f as Re,g as ge,j as ee,k as qe,u as bt,y as et,z as Ye}from"../chunks/chunk-XTYT5S2U.js";var Ht=ot.hash+ot.noise+`
+import{a as qt,b as zt}from"../chunks/chunk-DZGBJJAS.js";import{e as kt,f as Ct,g as nt}from"../chunks/chunk-VUJGEDP3.js";import{A as Pt,B as tt,E as ot,H as wt,J as at,L as We,N as Mt,b as L,c as D,d as X,f as Re,g as ge,j as ee,k as qe,u as bt,y as et,z as Ye}from"../chunks/chunk-C6C65P2L.js";var Ht=ot.hash+ot.noise+`
 uniform vec2 uSize; uniform float uPx, uPaper;
 float worn(vec2 p){ float n = vnoise(p * .85) * .6 + vnoise(p * 2.3 + 40.) * .4; return smoothstep(.735, .80, n) * .5 + smoothstep(.35, .8, vnoise(p * .021)) * .05; }
 void main(){ vec2 p = vec2(gl_FragCoord.x, uSize.y * uPx - gl_FragCoord.y) / uPx; o = uPaper > .5 ? vec4(vnoise(p * vec2(.5, .9)), vnoise(p * .012), 0., 1.) : vec4(worn(p + 7.), worn(p + 90.), worn(p + 170.), worn(p + 260.)); }`,Zt=`

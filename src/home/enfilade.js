@@ -3,6 +3,7 @@
  * channels (this room, the one before, the one after), so any room can be any colour: own * r + before * g + after * b.
  * Units are metres, y up, the walk goes along -z.
  */
+import { play } from '../engine/alive.js';
 import { THREE } from '../engine/three.js';
 import { ROOMS, N } from '../data.js';
 import { roomColor, clamp, lerp, smooth, damp } from '../engine/math.js';
@@ -127,7 +128,7 @@ export class Enfilade {
     let v = this.videos.find((q) => q.i === i); if (v) return v;
     if (this.videos.length < 3) { const e = document.createElement('video'); Object.assign(e, { muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous', preload: 'auto' }); const t = new THREE.VideoTexture(e); t.colorSpace = THREE.NoColorSpace; v = { e, t, i: -1 }; this.videos.push(v); }
     else v = this.videos.filter((q) => Math.abs(q.i - this.near) > 1).sort((a, b) => Math.abs(b.i - this.near) - Math.abs(a.i - this.near))[0];
-    if (!v) return null; v.i = i; v.e.src = `${this.screen[i].base}assets/previews/${ROOMS[i].id}.mp4`; v.e.play().catch(() => {}); return v;
+    if (!v) return null; v.i = i; v.e.src = `${this.screen[i].base}assets/previews/${ROOMS[i].id}.mp4`; play(v.e); return v;
   }
 
   resize(w, h, pr) { this.w = w; this.h = h; const W = Math.round(w * pr), H = Math.round(h * pr); this.u.uRes.value.set(W, H); this.refl.setSize(Math.max(2, W >> 1), Math.max(2, H >> 1)); this.portrait = h > w; }

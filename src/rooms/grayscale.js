@@ -2,6 +2,7 @@
  * GRAYSCALE: one colour film, eight ways to lose its colour. Every frame goes through the same first steps (how dark is it here,
  * what does it look like out of focus, which way does the form run) and then through one of eight presses.
  */
+import { play as play_, rest } from '../engine/alive.js';
 import { Stage, calm, CAP } from '../engine/stage.js';
 import { room, start, el } from '../engine/frame.js';
 import { context, Program, pass, texture, target, loadImage, GLSL } from '../engine/gl.js';
@@ -112,7 +113,7 @@ start(async () => {
   const vid = el('video', { muted: true, playsInline: true, loop: true, preload: 'auto', crossOrigin: 'anonymous' }), film = texture(gl, null, { w: 1, h: 1, data: new Uint8Array([6, 54, 32, 255]) }); let fresh = false, own = null, live = null, reel = null;
   const src = () => FILMS[S.src]; const show = (el_) => { gl.bindTexture(gl.TEXTURE_2D, film.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, el_); film.w = el_.videoWidth || el_.width; film.h = el_.videoHeight || el_.height; };
   const beat = (v) => { if (!v.requestVideoFrameCallback) return; const f = () => { fresh = true; v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }; beat(vid);
-  function play(id) { stop(); S.src = id; own = null; const f = src(); S.lv = f.lv; S.pol = f.pol; if (!vid.src.endsWith(f.file)) vid.src = here + f.file; vid.onloadeddata = () => { fresh = true; if (calm()) vid.currentTime = f.still; }; if (!CAP && !calm()) vid.play().catch(() => {}); put(); mark(); }
+  function play(id) { stop(); S.src = id; own = null; const f = src(); S.lv = f.lv; S.pol = f.pol; if (!vid.src.endsWith(f.file)) vid.src = here + f.file; vid.onloadeddata = () => { fresh = true; if (calm()) vid.currentTime = f.still; }; if (!CAP && !calm()) play_(vid); put(); mark(); }
   function stop() { if (live) { live.getTracks().forEach((t) => t.stop()); live = null; } if (own?.srcObject) own.srcObject = null; }
   /* a stranger's picture: read its darkest and lightest parts, then decide which way round to print it */
   const tiny = document.createElement('canvas'); tiny.width = 48; tiny.height = 32; const tg = tiny.getContext('2d', { willReadFrequently: true });
@@ -165,7 +166,7 @@ start(async () => {
   if (CAP) { /* filming runs on its own clock, so the film is read in beforehand */
     await noise; const f = src(); await new Promise((ok) => { vid.readyState >= 2 ? ok() : (vid.onloadeddata = ok); }); reel = []; for (let i = 0; i < 74; i++) { await new Promise((ok) => { vid.onseeked = ok; vid.currentTime = i / 8 + .01; }); const c = document.createElement('canvas'); c.width = c.height = 760; c.getContext('2d').drawImage(vid, 0, 0, 760, 760); reel.push(c); if (i / 8 > f.long - .15) break; } window.__ready = true;
   }
-  addEventListener('calm', () => { if (own) return; if (calm()) vid.pause(); else vid.play().catch(() => {}); });
+  addEventListener('calm', () => { if (own) return; if (calm()) rest(vid); else play_(vid); });
 
   /* where the lens may go: off the words, off the controls */
   function bay(x, y) { if (bare) return [x, y]; const { w, h, tall, low, r } = S; if (tall) return [clamp(x, r * .6, w - r * .6), clamp(y, 214 + r, h - 222 - r)]; if (low) return [clamp(x, 330 + r, Math.max(330 + r, w - r * .6)), clamp(y, 54 + r, Math.max(54 + r, h - 80 - r))]; y = clamp(y, 62 + r, h - 138 - r); if (x < 512 + r && y > h - 268 - r) { if (512 + r - x < y - (h - 268 - r)) x = 512 + r; else y = h - 268 - r; } return [x, y]; }

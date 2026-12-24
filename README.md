@@ -74,6 +74,7 @@ Every room has its own "How it works" (what it is, how it is built, one honest n
 | `node tools/check.mjs all --part 1/4` | Opens rooms on desktop and phone and reports errors, frame rate, contrast, text that is covered or too small, buttons that are hard to hit. `home` checks the homepage, `--size desk,laptop,phone,short,wide,small,tablet,mini,flat,big,ultra` other windows (short, wide and small are phones, then three tablets, then two large monitors), `--calm` with Reduce motion, `--igpu` on the slower graphics chip |
 | `node tools/boot.mjs <room>` | A first visit with an empty shader cache: when is it ready, how long does it freeze |
 | `node tools/hands.mjs` | Uses the rooms the way a visitor would: keys, own pictures, camera, a tilted and shaken phone, copying, links, sound, the remembered switches. 34 checks |
+| `node tools/auto.mjs --as mac,windows,iphone,android` | Opens every page as four devices whose system asks for less motion, and watches that it moves anyway. Slow by nature: `--part 1/3` runs a third, `--base` tests a published address |
 | `node tools/first.mjs <room>` | The same first visit up close: when the first picture is there, how long the first ones take and which shaders were compiled too late |
 | `node tools/brew.mjs <room>` | Which shader a first visitor is waiting for, each one timed |
 | `node tools/flash.mjs <room> --show` | Films the opening of a visit and finds black or white flashes that nobody meant |
@@ -86,8 +87,17 @@ Every room has its own "How it works" (what it is, how it is built, one honest n
 | `node trailer/web.mjs` | The light copies the website plays, `assets/trailer.mp4` and `assets/trailer-tall.mp4`, with their still pictures, and `src/film.js`, which tells the site where the button at the end of the film is. Then `node tools/build.mjs` |
 | `node trailer/measure.mjs wide` / `tall` / a file | What a finished film really is: size, length, loudness and its loudest moment, silences, stretches where nothing moves, cuts, each compared with the plan |
 | `node trailer/shorts.mjs film` / `look` / `draw` | Twelve seconds of one room, upright, with the trailer's music: film the room, look at single pictures, write the clip to `trailer/out/shorts/` |
+| `node trailer/address.mjs film` / `wall` / `look` / `draw` | The second film, "This is a web page.", 26 seconds in 16:9 and 9:16: new takes, the 32 previews as one wall, single pictures, the finished film `trailer/out/address-wide.mp4` and `-tall.mp4`. Its music: `node trailer/address-score.mjs` |
 
 Filming never misses a frame: with `?cap` in the address a room only moves when it is told to, one sixtieth of a second at a time, with fixed random numbers.
+
+## Motion starts by itself
+
+On a Mac, on Windows, on an iPhone and on Android every page moves without being asked, whatever the system says about motion. "Reduce motion" on every page calms it down and is remembered.
+
+- The homepage walks through the rooms alone after a few seconds. A touch, a key, the wheel or the mouse takes over; seven seconds later it goes on. `?stay` in the address switches that off for tests.
+- `src/engine/alive.js`: a phone that refuses silent films (Low Power Mode, data saver) starts them at the first touch, and a page that lost its graphics in the background loads again when somebody looks at it.
+- An iPhone shares its tilt and shake only after the visitor has agreed. No website can skip that, so RAYLEIGH has a button and ASTRAY asks at the first touch.
 
 ## Photographs and flight films
 
@@ -106,6 +116,8 @@ Made on Higgsfield on 23 December 2026 for 180 credits: 20 pictures with GPT Ima
 With `?live` FORAY starts with the 3D flight. On a slow or metered connection it does that by itself: the films weigh 31 MB for one whole flight (9 MB upright), the 3D version a third of one.
 
 ## Publishing
+
+The site is at https://ruibinray.github.io/Ray32/ and every push to `main` publishes it (Settings, Pages: deploy from the branch `main`). For another address:
 
 1. Put the public address into `tools/site.json` (`{ "url": "https://…/" }`), then `node tools/pages.mjs` and `node tools/home.mjs`: share cards need full addresses.
 2. `node tools/build.mjs`

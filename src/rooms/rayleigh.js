@@ -652,8 +652,11 @@ start(() => {
   if (matchMedia('(pointer: coarse)').matches && 'DeviceOrientationEvent' in window) {
     const b = el('button', { className: 'chip', type: 'button' }, `Tilt the ${device()}`); b.setAttribute('aria-pressed', 'false');
     const feel = (e) => { const land = screen.orientation?.angle || 0, g = land === 90 ? e.beta : land === 270 ? -e.beta : e.gamma; if (g !== null && g !== undefined) phoneTilt = clamp(g / 42, -1.6, 1.6); };
-    b.onclick = async () => { if (phoneTilt !== null) { removeEventListener('deviceorientation', feel); phoneTilt = null; b.setAttribute('aria-pressed', 'false'); return; } try { if (DeviceOrientationEvent.requestPermission && (await DeviceOrientationEvent.requestPermission()) !== 'granted') { hint(`The ${device()} said no to motion. The slider still works.`); return; } phoneTilt = 0; addEventListener('deviceorientation', feel); b.setAttribute('aria-pressed', 'true'); hint(`Now tip the ${device()}.`); } catch { hint(`This ${device()} will not share its tilt. The slider still works.`); } };
+    const on = () => { phoneTilt = 0; addEventListener('deviceorientation', feel); b.setAttribute('aria-pressed', 'true'); hint(`Now tip the ${device()}.`); };
+    b.onclick = async () => { if (phoneTilt !== null) { removeEventListener('deviceorientation', feel); phoneTilt = null; b.setAttribute('aria-pressed', 'false'); return; } try { if (DeviceOrientationEvent.requestPermission && (await DeviceOrientationEvent.requestPermission()) !== 'granted') { hint(`The ${device()} said no to motion. The slider still works.`); return; } on(); } catch { hint(`This ${device()} will not share its tilt. The slider still works.`); } };
     dock.append(b); dock.classList.add('four');
+    /* listens from the start: Android answers without being asked, an iPhone stays silent until the button is pressed. It takes over once you tip it */
+    { let from = null; const wait = (e) => { const g = e.gamma; if (g === null || g === undefined) return; from ??= g; if (Math.abs(g - from) < 10) return; removeEventListener('deviceorientation', wait); if (phoneTilt === null) on(); }; addEventListener('deviceorientation', wait); b.addEventListener('click', () => removeEventListener('deviceorientation', wait)); }
   }
 
   /* ---- sound */

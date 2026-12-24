@@ -1,5 +1,5 @@
 /* RAY[32]. The readable source is in src/. */
-import{e as Ce,f as Ne,g as Q}from"../chunks/chunk-H6G6ATSU.js";import{A as Be,B as X,E as $,F as fe,G as z,J as de,L as De,b as Fe,c as N,d as R,f as M,g as C,i as O,u as Se,v as Ue,w as Ie,y as le,z as L}from"../chunks/chunk-XTYT5S2U.js";var Qe=`uniform int uK; ${$.hash}
+import{e as Ce,f as Ne,g as Q}from"../chunks/chunk-VUJGEDP3.js";import{A as Be,B as X,E as $,H as fe,I as z,L as de,N as De,b as Fe,c as N,d as R,f as M,g as C,i as O,u as Se,v as Ue,w as Ie,y as le,z as L}from"../chunks/chunk-C6C65P2L.js";var Qe=`uniform int uK; ${$.hash}
 float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.);
   return mix(mix(mix(hash13(i), hash13(i+vec3(1,0,0)), f.x), mix(hash13(i+vec3(0,1,0)), hash13(i+vec3(1,1,0)), f.x), f.y), mix(mix(hash13(i+vec3(0,0,1)), hash13(i+vec3(1,0,1)), f.x), mix(hash13(i+vec3(0,1,1)), hash13(i+vec3(1,1,1)), f.x), f.y), f.z); }
 float fb(vec3 p, int n){ float a = .5, s = 0., t = 0.; const mat3 R = mat3(0., .8, .6, -.8, .36, -.48, -.6, -.48, .64); for (int i = 0; i < n * uK; i++) { s += a * vn(p); t += a; p = R * p * 2.03 + 11.7; a *= .54; } return s / t; }`,Je=`
