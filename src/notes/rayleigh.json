@@ -1,0 +1,6 @@
+{
+  "how": "Up to sixteen thousand drops carry the water. Sixty times a second they hand their speed to a grid, the grid works out the pressure that keeps every square full, and the drops take the corrected speed away with them. The letters are solid bodies inside that same pressure, so they float, lean and shove each other for the same reasons a boat does. Then every pixel looks through the glass, bends at the water and lands on a sheet of graph paper.",
+  "code": "for (let c = runs[k], e = runs[k + 1]; c < e; c++) {\n  const around = bu[c] * left + bu[c + 1] * p[c + 1]\n    + bv[c] * p[c - nx] + bv[c + nx] * p[c + nx];\n  p[c] = left = -0.86 * p[c]\n    + (around + rhs[c]) * dia[c];\n}",
+  "says": "Every square of water takes the pressure of its four neighbours, plus extra where water is piling up, and a few dozen rounds of that make it behave like something you cannot squash.",
+  "made": "Lord Rayleigh showed in the 1870s why a falling stream of water breaks up into drops. The drops and grid method is FLIP, after Zhu and Bridson, 2005."
+}

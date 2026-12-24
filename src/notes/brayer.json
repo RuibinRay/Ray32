@@ -1,0 +1,5 @@
+{
+  "how": "The ink is a height map on the graphics card, and the roller carries a second one wrapped round it. Wherever they touch, the film splits between them, so ink moves from glass to rubber to block and thins as you roll. The block is cut by code: a drawing, then about 760 gouge strokes that follow its edges. The paper is a mesh that rolls up without stretching. The print is worked out from the ink that was there and how well you rubbed it.",
+  "code": "// where roller and surface touch, the ink splits between them\nvec4 r = texture(uRoll, vec2((uTh + uDir * s / RR) / (2. * PI), v / RL + .5));\nfloat c = grip(uv) * smoothstep(RL * .5, RL * .5 - .06, abs(v));\nfloat k = share(q);\nink = mix(ink, (ink + r) * k, c);",
+  "says": "A lino block, a slab of ink and a brayer on a sunlit table: ink the block, lay the paper, rub it and peel off a print."
+}

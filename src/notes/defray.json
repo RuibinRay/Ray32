@@ -1,0 +1,6 @@
+{
+  "how": "The app is ordinary HTML that keeps running the whole time. Every word, picture and button tells a drawing routine where its box is on screen, sixty times a second. That routine draws the box as a wobbly pencil line, as a grey block, or not at all, so the slider only decides how much of each you see. The code beside the layers is printed from the live page. The money is counted in whole cents, and a search finds the fewest payments that settle the table.",
+  "code": "// how far down the slanted wave this part lies\nconst d = clamp((midY + TILT * midX) / D);\nconst grey = clamp((wire * (1 + BAND) - d) / BAND),\n  done = clamp((design * (1 + BAND) - d) / BAND);\nreveal(it, done);",
+  "says": "The slider sets wire and design, and each part compares them with its own place on the screen, which is why the change crosses the phone as a slanted wave.",
+  "made": "The faces and the food are drawn in code."
+}

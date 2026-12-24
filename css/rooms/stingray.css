@@ -1,0 +1,7 @@
+.lagoon-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); gap: 8px; width: max-content; }
+.lagoon-dock .chip { min-height: 40px; background: color-mix(in oklab, #fff 58%, transparent); }
+.lagoon-dock .chip[aria-pressed=true] { background: var(--ink); }
+@media (hover: hover) { .lagoon-dock .chip:hover:not([aria-pressed=true]) { background: #fff; } }
+@media (max-width: 720px) { .lagoon-dock { bottom: auto; top: 74px; } }
+/* two sentences, two lines */
+.label .line { text-wrap: balance; }

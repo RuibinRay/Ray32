@@ -1,0 +1,5 @@
+{
+  "how": "Each plate starts as six drawings of one movement, drawn in code. Drawing one is printed only in the first pixel column of every six, drawing two only in the second, and so on, until all six share one picture that makes no sense. The sheet on top is black with a narrow slit every six columns. Slide it by one column and the slits show the next drawing. Your eye joins them up. The grid is counted in real screen pixels, so the stripes stay sharp on any display.",
+  "code": "// print drawing number uPhase into its own columns\nif (mod(floor(gl_FragCoord.x / uU), 6.) != uPhase) discard;\n\n// lay the sheet on top: two columns open, four closed\nfloat open = step(mod(floor(f.x) - uOff, uU * 6.), uSlit - .5);",
+  "says": "An animation needs no video when the reader moves the page."
+}

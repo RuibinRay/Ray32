@@ -1,0 +1,6 @@
+{
+  "how": "Every block starts as a plain box at a random place and angle. The page then saws off whatever would stick out of the letters, seen from the left, from the right and from above. It goes on until all three words are filled, and takes away the blocks nobody would miss. That search takes about a second, so it works for your own words too. The shadows are three pictures of the heap, taken from where the lights are.",
+  "code": "for (const b of all.slice().sort((p, q) => p.v.length - q.v.length)) {\n  let need = false;\n  S3.forEach((s, i) => { if (!need) cells(s, b['p' + i], (q) => { if (s.seen[q] < 2) need = true; }); });\n  if (need) continue;\n  S3.forEach((s, i) => cells(s, b['p' + i], (q) => { s.seen[q]--; }));\n  all.splice(all.indexOf(b), 1);\n}",
+  "says": "A block may stay only if some spot in one of the words would be empty without it.",
+  "made": "This room loads no model and no picture: the blocks, the wood grain and the light are worked out on the page."
+}

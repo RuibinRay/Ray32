@@ -1,0 +1,3 @@
+.yarn-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); gap: 10px; width: max-content; }
+.yarn-dock .chip:disabled { opacity: .74; box-shadow: none; background: none; cursor: default; }
+@media (max-width: 720px) { .yarn-dock { bottom: auto; top: 74px; } }

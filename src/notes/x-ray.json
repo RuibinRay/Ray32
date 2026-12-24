@@ -1,0 +1,6 @@
+{
+  "how": "Every ninja is three photographs of somebody who does not exist: the face, the same face under a mask, and the same face on X-ray film. A small smoke simulation carries two numbers across the screen, how open the mask is and how deep you look, and every pixel uses them to pick its picture. The eyes can move because the edges of all the eyelids were traced: between them the photograph slides towards you, and for a blink the skin above is pulled down. The same four also exist in 3D, sculpted with arithmetic.",
+  "code": "vec4 smoke = texture(tSmoke, uv);\nvec3 c = texture(tHooded, uv).rgb;\nc = mix(c, texture(tFace, uv).rgb, smoothstep(.43, .57, smoke.r));\nc = mix(c, texture(tBone, uv).rgb, smoothstep(.45, .55, smoke.g));",
+  "says": "Three pictures of one head lie on top of each other, and the smoke decides which one you see.",
+  "made": "The photographs are from GPT Image 2.6 on Higgsfield. The smoke follows Jos Stam's stable fluids, published in 1999."
+}

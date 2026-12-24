@@ -1,0 +1,6 @@
+{
+  "how": "The lamp was drawn by a script, only from discs, tubes and a ball. Blender path traced the clay, the parts, the finishes and the light along one camera move, and the scroll picks from those 147 pictures. The pencil and the wireframe are worked out in the page from the same numbers. For the last stage the pictures are gone: a path tracer written for this one lamp follows light through every pixel on your graphics card and keeps the average.",
+  "code": "vec3 r = trace(cp, normalize(cf + cr * q.x + cu * q.y));\nc += min(r, vec3(24.));\n// and the average of all the pictures before\no = vec4(mix(c, texelFetch(tOld, ivec2(gl_FragCoord.xy), 0).rgb, keep), 1.);",
+  "says": "Each new picture is averaged with the ones before it, so the lamp gets cleaner the longer you leave it alone.",
+  "made": "Modelled and rendered in Blender Cycles. The live lamp is plain WebGL2."
+}

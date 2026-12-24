@@ -1,0 +1,10 @@
+node_modules/
+trailer/out/
+blender/out/
+higgsfield/renders/
+*.new
+*.tmp*
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

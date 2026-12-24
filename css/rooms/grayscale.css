@@ -1,0 +1,31 @@
+.room[data-room=grayscale] { transition: none; }
+.gray-dock { left: 50%; bottom: calc(var(--strip) + var(--edge) - 6px); transform: translateX(-50%); width: max-content; max-width: 100vw; display: grid; justify-items: center; gap: 8px; }
+.gray-dock .set { display: flex; gap: 5px; }
+.gray-dock .chip { background: var(--bg); padding: 0 12px; font-size: 14px; }
+.gray-dock .chip[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.gray-dock .from { border-color: transparent; background: none; }
+.gray-dock .from[aria-pressed=true] { background: none; color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+@media (max-width: 1200px) and (min-width: 721px) { .gray-dock { left: auto; right: var(--edge); transform: none; bottom: 96px; justify-items: end; } .gray-dock .eight { flex-wrap: wrap; justify-content: end; max-width: 420px; } .gray-dock .from, .gray-dock .from[aria-pressed=true] { background: var(--bg); } }
+@media (max-width: 720px) {
+  .gray-dock { top: 64px; bottom: auto; left: 0; right: 0; width: auto; transform: none; padding: 0 16px; gap: 4px; justify-items: stretch; }
+  .gray-dock .set { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .gray-dock .eight { order: -1; }
+  .gray-dock .set:not(.eight) { grid-template-columns: 1fr .92fr 1.18fr 1.22fr; }
+  .gray-dock .chip { min-height: 40px; padding: 0 2px; font-size: 13px; justify-content: center; }
+}
+/* a phone on its side: the processes in one row at the foot, the films in the free strip beside the logo */
+@media (max-height: 480px) and (min-aspect-ratio: 5/4) {
+  .gray-dock { display: flex; flex-wrap: nowrap; gap: 14px; left: 158px; right: 150px; top: auto; bottom: calc(var(--strip) + var(--edge)); width: auto; max-width: none; transform: none; padding: 0; }
+  .gray-dock .set, .gray-dock .set:not(.eight), .gray-dock .eight { display: flex; flex: none; flex-wrap: nowrap; justify-content: flex-start; max-width: none; gap: 5px; }
+  .gray-dock .eight { order: -1; }
+  .gray-dock .chip { min-height: 40px; padding: 0 12px; font-size: 14px; }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 5/4) and (min-width: 721px) {
+  .gray-dock .eight { flex: 1; gap: 4px; }
+  .gray-dock .eight .chip { flex: 1 1 auto; padding: 0 5px; font-size: clamp(12px, 1.6vw, 13.5px); }
+  .gray-dock .set:not(.eight) { position: fixed; top: 8px; left: 150px; gap: 2px; }
+  .gray-dock .from { padding: 0 9px; font-size: 13.5px; box-shadow: none; }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 5/4) and (max-width: 720px) {
+  .gray-dock { padding: 0 26px 0 2px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 34px), transparent); }
+}

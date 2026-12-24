@@ -1,0 +1,6 @@
+{
+  "how": "Every frame of the film is first reduced to how dark it is, a soft copy, and the direction the form runs in. Then one of eight presses prints it. Halftone sizes a round dot so it covers exactly its share of the cell. Engraving bends lines over the soft copy like a map. Stipple works from a tile of 8,192 points, best places first. Linocut lays thousands of tapered cuts along the form. The lens simply skips the press.",
+  "code": "/* a round dot that covers exactly this much of its cell */\nfloat r = a < .785 ? sqrt(a / 3.14159)\n        : mix(.5, .7072, pow((a - .785) / .215, .55));\n/* stipple: a point shows when the picture is darker than its number */\nif (aP.z > a) { gl_Position = vec4(2., 2., 0., 1.); return; }",
+  "says": "Your picture and your camera are read on this page and go nowhere else.",
+  "made": "The two films are Ray's: the plantains from Racimo, the octopus from Holdfast."
+}

@@ -1,0 +1,19 @@
+/* SUNRAY: the clock and the day it runs through */
+.sun-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); width: min(440px, calc(100vw - 2 * var(--edge))); display: grid; gap: 12px; color: var(--ink); transition: color .35s; }
+.sun-read { display: flex; align-items: center; gap: 14px; }
+.sun-clock svg { height: 30px; width: auto; fill: currentColor; }
+.sun-phase { flex: 1; font-size: 17px; font-weight: 500; line-height: 1; }
+input.sun-slide[type=range] { --thumb: 26px; width: 100%; height: 40px; margin: 0; display: block; }
+input.sun-slide[type=range]::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: var(--day) 0 0 / 100% 100% no-repeat; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .62); }
+input.sun-slide[type=range]::-moz-range-track { height: 14px; border-radius: 7px; background: var(--day) 0 0 / 100% 100% no-repeat; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .62); }
+input.sun-slide[type=range]::-moz-range-progress { background: none; }
+input.sun-slide[type=range]::-webkit-slider-thumb { width: var(--thumb); height: var(--thumb); margin-top: -6px; background: #fff; box-shadow: 0 1px 8px rgb(8 16 30 / .45); }
+input.sun-slide[type=range]::-moz-range-thumb { width: var(--thumb); height: var(--thumb); background: #fff; box-shadow: 0 1px 8px rgb(8 16 30 / .45); }
+.room .label, .room .next, .room .top { transition: color .35s; }
+.room .label { color: var(--ink); }
+.room .next { color: var(--ink); }
+@media (max-width: 1080px) and (min-width: 721px) { .sun-dock { bottom: auto; top: 78px; } }
+@media (max-width: 720px) {
+  .sun-dock { bottom: auto; top: 74px; gap: 4px; color: var(--top-ink, var(--ink)); }
+  .sun-clock svg { height: 26px; }
+}

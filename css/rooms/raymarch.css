@@ -1,0 +1,5 @@
+.slime-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); gap: 13px; width: max-content; max-width: 100vw; flex-wrap: nowrap; }
+.slime-dock .chip { margin-left: 8px; }
+@media (max-height: 480px) and (min-width: 721px) { .slime-dock { left: calc(50% - 52px); gap: 10px; } }
+@media (max-width: 940px) and (min-height: 481px) { .slime-dock { bottom: auto; top: 74px; gap: 12px; } }
+@media (max-width: 720px) { .slime-dock { bottom: auto; top: 74px; gap: 9px; } }

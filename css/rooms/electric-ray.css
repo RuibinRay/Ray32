@@ -1,0 +1,4 @@
+/* ELECTRIC RAY: which gas is in the globe */
+.gas-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); width: max-content; max-width: 100vw; flex-wrap: nowrap; }
+@media (max-width: 1080px) and (min-width: 721px) { .gas-dock { bottom: auto; top: 78px; } }
+@media (max-width: 720px) { .gas-dock { bottom: auto; top: 74px; } .gas-dock .chip { min-height: 40px; padding: 0 14px; } }

@@ -1,0 +1,22 @@
+/* the crayons stand in the strip of colours at the bottom, and the one in use sticks out */
+.wax-dock { left: 50%; bottom: var(--strip); transform: translateX(-50%); display: flex; align-items: flex-end; gap: 20px; width: max-content; }
+.waxes { display: flex; gap: 2px; height: 108px; padding: 0 4px; overflow: hidden; }
+.wax { width: 40px; height: 132px; transform: translateY(42px); transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); filter: drop-shadow(0 2px 3px rgb(60 40 20 / .28)); touch-action: manipulation; }
+.wax svg { width: 40px; height: 132px; }
+.wax[aria-pressed=true] { transform: translateY(6px); }
+@media (hover: hover) { .wax:hover:not([aria-pressed=true]) { transform: translateY(30px); } }
+.wax:focus-visible { outline-offset: -6px; }
+.wax-dock .dock { flex-wrap: nowrap; padding-bottom: var(--edge); }
+.wax-dock .chip { background: color-mix(in oklab, var(--bg) 82%, transparent); }
+@media (hover: hover) { .wax-dock .chip:hover { background: #ece3d0; } }
+
+@media (max-width: 1180px) { .wax-dock { bottom: auto; top: 0; flex-direction: column; align-items: center; gap: 10px; }
+  .waxes { height: 124px; padding-top: 0; align-items: flex-start; }
+  .wax { transform: translateY(-34px) rotate(180deg); } .wax[aria-pressed=true] { transform: translateY(-10px) rotate(180deg); }
+  .wax-dock .dock { padding: 0; } }
+@media (max-width: 1000px) { .waxes { gap: 0; margin-top: 62px; height: 78px; -webkit-mask: linear-gradient(transparent, #000 14px); mask: linear-gradient(transparent, #000 14px); } .wax, .wax[aria-pressed=true] { width: 42px; height: 78px; overflow: hidden; transform: none; filter: none; }
+  .wax svg { transform: translateY(-74px) rotate(180deg); transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); filter: drop-shadow(0 -2px 3px rgb(60 40 20 / .28)); } .wax[aria-pressed=true] svg { transform: translateY(-56px) rotate(180deg); } }
+/* a phone held sideways: the crayons hang between the name and the links, the buttons stand at the bottom */
+@media (max-width: 1000px) and (max-height: 520px) { .wax-dock { left: 146px; transform: none; } .waxes { margin-top: 0; -webkit-mask: none; mask: none; }
+  .wax-dock .dock { position: fixed; left: 50%; bottom: calc(var(--strip) + 18px); transform: translateX(-50%); } }
+@media (max-width: 352px) { .wax-dock { zoom: .9; } }

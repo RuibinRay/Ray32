@@ -1,0 +1,5 @@
+{
+ "how": "The machine was modelled by a script and rendered in Blender: every pad up, every pad down, and the light of one lit pad. A shader puts those pictures together cell by cell, so any pad can sink, glow and light up its neighbours. The beat is a plain nested array, and the pads, the code and the player all use that same one. Notes are booked slightly early on the audio clock, and the lights wait for the same moment. All eight sounds are made from waves and noise.",
+ "code": "while (at < soon) {\n  const when = at + swung(n, tempo, swing);\n  for (let r = 0; r < ROWS.length; r++)\n    if (on(r)) ring(r, on(r), when, n);\n  booked.push({ n, t: when });\n  n++; at += stepTime(tempo);\n}",
+ "says": "Every step due in the next eighth of a second is handed to the audio clock now and remembered, so its lights can go on when it sounds."
+}

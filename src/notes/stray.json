@@ -1,0 +1,6 @@
+{
+  "how": "There is no picture of a cat here, only 36 rounded cones on a skeleton, posed by numbers on springs and drawn as one shape by a shader. Every word is measured once. Then, on every frame, each line asks the cat which stretch of it is taken. When an answer changes, the page is set again around it and every word slides to its new place. Underneath, the essay stays ordinary text for screen readers.",
+  "code": "// ask every line which stretch of it the cat is standing in\nfor (let k = 0; k < S.rows; k++) {\n  const b = base(k); taken(k, b - F.fs * .47, b + F.fs * .1);\n}\n// one of them has a new answer: set the page again\nif (dirty) { flow(); dirty = false; busy = true; }",
+  "says": "If you adopt it, this browser remembers, and the cat may walk through the other rooms.",
+  "made": "The essay was written for this page and is set in Newsreader by Production Type."
+}

@@ -1,0 +1,6 @@
+{
+  "how": "About sixty points push apart when they crowd and hold on to each other with springs that slowly give way, so a slow pull flows and a fast one tears. The skin over them is a distance field: a 3D grid that says how far every spot in the air is from the slime. Each pixel sends out a ray that walks through that grid until it touches something, then bends into the slime and out the other side.",
+  "code": "for (int i = 0; i < 72; i++) {\n  float d = field(ro + rd * t);\n  if (d < .004) return true;\n  t += d;\n}",
+  "says": "Ask how far the nearest slime is, walk exactly that far, ask again. That is ray marching.",
+  "made": "The fluid follows a 2005 paper on viscoelastic simulation by Clavet, Beaudoin and Poulin."
+}

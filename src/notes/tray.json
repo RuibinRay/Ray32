@@ -1,0 +1,6 @@
+{
+  "how": "The town is a Blender model written in Python, down to the last bulb. Blender's path tracer worked out how light falls on it five times over: sun and sky, moon, lamps, forge fire, neon. Those five results are stored as small pictures and as colours in the corners of the mesh. The browser adds them up in different strengths, so every hour between noon and midnight is a mix. The train, the smoke, the river's reflection and the lens blur are worked out live.",
+  "code": "vec3 L = day * cDay\n  + ngt.x * cMoon\n  + (ngt.y * cLamp + neo * cNeon) * on\n  + ngt.z * cFire * uFire;",
+  "says": "Sun, moon, lamps, neon and fire, each baked once and mixed again in every pixel.",
+  "made": "Modelled and lit in Blender Cycles, shown with three.js."
+}

@@ -1,0 +1,6 @@
+{
+  "how": "Your drawing is centred and shrunk to 28 by 28 squares, the first step behind the desk. Every step after it is one layer: a cube multiplies the cubes below it by numbers the network learned, adds them up, and stays flat if the sum is below zero. There are 122,080 of those numbers, learned in eleven minutes from three million signs a script scribbled. Tested on 10,920 more, in seven scripted hands it had never seen, it was wrong about once in 100. Yours may fool it more often.",
+  "code": "for (let c = 0; c < 96; c++) a3[c] = b3[c];\nfor (let i = 0; i < 1176; i++) {\n  const p = a2[i]; if (p === 0) continue;\n  for (let c = 0; c < 96; c++) a3[c] += p * w3[i * 96 + c];\n}\nfor (let c = 0; c < 96; c++) if (a3[c] < 0) a3[c] = 0;",
+  "says": "This is the third layer, all of it, and it runs again whenever your pen moves.",
+  "made": "The network and its training are plain JavaScript, with no library for either. No real person’s handwriting was collected."
+}

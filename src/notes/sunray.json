@@ -1,0 +1,6 @@
+{
+  "how": "Nothing here is a picture of a sky. For every direction, sunlight is followed through a model of the air: small molecules scatter blue more than red, dust scatters everything, ozone takes out some green and orange. Low sun means more air, so gold, ember and blue hour come out of the sum. The sea is a Fourier transform of a wind spectrum, three sizes of wave at once. The A is glass: red, green and blue bend by different amounts, which draws the two rainbows on the water.",
+  "code": "vec3 S = beam(r, u1) * (sr * r1 + sm * m1)   // sunlight that turns towards you here\n       + many(h, u1) * (sr + sm);            // and light that has bounced around\nvec3 A = exp(-e * dt);                       // what this stretch of air lets through\nL += T * S * (1. - A) / e; T *= A;",
+  "says": "One step of the walk through the air; the graphics card takes 34 of them for each direction, sixty times a second.",
+  "made": "Sky model after Sébastien Hillaire (2020), waves after Jerry Tessendorf. Written by Claude."
+}

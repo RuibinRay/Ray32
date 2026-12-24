@@ -1,0 +1,6 @@
+{
+  "how": "The maze is a flat drawing of three letters: 593 short lines. For every column of the picture one ray leaves your eye and runs across that drawing until it hits a line. The distance it covered is the only geometry there is, and a hedge twice as far away is drawn half as tall. Leaves, gravel, long shadows and the light in the air are then worked out for each pixel from that single row of distances.",
+  "code": "vec2 d = uF + uR * (gl_FragCoord.x - uW * .5) / uFocal; float near = 1e4;\nfor (int i = 0; i < uN; i++) {\n  vec4 s = texelFetch(uSeg, ivec2(i, 0), 0); vec2 a = s.xy - uEye, e = s.zw - s.xy;\n  float c = d.x * e.y - d.y * e.x;\n  float t = (a.x * e.y - a.y * e.x) / c, k = (a.x * d.y - a.y * d.x) / c;\n  if (t > 0. && t < near && k > -.004 && k < 1.004) near = t;\n}",
+  "says": "The framed pictures are eight websites Ray made, and each one opens.",
+  "made": "The leaves and stones were modelled and rendered in Blender as one square tile each. The maze was laid out by a script that keeps the letters readable and every path connected."
+}

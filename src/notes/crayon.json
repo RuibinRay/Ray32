@@ -1,0 +1,5 @@
+{
+  "how": "Wax goes onto the paper grain by grain: the high spots catch it first, and pressing harder or going over a line fills the low ones. When you stop, the page looks for closed shapes. Each one is blown up like a cushion by solving the equation of a sheet held at its edge and pushed from below, and its own drawing is printed on it. Legs go under the lowest parts and eyes where it is widest. The rest is springs, small steps and curiosity.",
+  "code": "while (stack.length) {\n  const o = stack.pop();\n  for (const q of [o - 1, o + 1, o - W, o + W])\n    if (!wet[q] && !line[q]) { wet[q] = 1; stack.push(q); }\n}",
+  "says": "Pour water onto the paper from the edge and let it run to every neighbouring spot that has no line on it: what is still dry at the end is your drawing."
+}

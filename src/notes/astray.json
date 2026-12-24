@@ -1,0 +1,6 @@
+{
+  "how": "There is one room, one garden and one globe, modelled by script in Blender and lit there by three lamps. One formula puts the garden into the globe: 44 times smaller and turned by 25 degrees. The camera follows a spiral around the only point that this formula leaves in place, so a fall through the window ends exactly where it began. The snowflakes grow on your graphics card while the page loads, as water freezes on to a grid of hexagons.",
+  "code": "const S = new THREE.Matrix4().makeRotationY(th).scale(small).setPosition(desk);\n// f: how much of one house you have fallen through\nout.applyAxisAngle(up, th * f).multiplyScalar(k ** f).add(fixed);\n// f = 1 puts every point of the path where S puts it",
+  "says": "Fall into a snow globe whose house has a snow globe on its desk, for as long as you like.",
+  "made": "Snowflakes after Clifford Reiter's cellular model of snow crystal growth, 2005."
+}

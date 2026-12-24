@@ -1,0 +1,6 @@
+{
+  "how": "The page on the panel is real HTML. All eight designs share the same tags and words, and only the stylesheet changes. While you spray, a see-through canvas above it shows a picture of the next design wherever paint has landed. Every pixel knows when its own droplet will arrive, so thin paint is speckled and thick paint closes up. At seventy percent the rest fills in, the live page takes over, and its links and text work.",
+  "code": "float land(float d, float u, float soft){\n  float paint = (1. - exp(-d)) * (1. + soft);\n  return smoothstep(u, u + soft, paint);\n}\nfloat u = texture(uDrops, g).r;\nfloat c = land(D, u, .07);\nvec3 run = mix(n, s * (1.03 - .2 * x * x), wet);",
+  "says": "D is the paint on this spot and u is its place in the queue of droplets, and the last line lets a run drag wet colour down the page.",
+  "made": "The spray gun and the perfume bottle were modelled and rendered in Blender by script. The product photographs come from the eight sites themselves."
+}

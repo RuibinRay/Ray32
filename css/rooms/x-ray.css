@@ -1,0 +1,8 @@
+.ninja-dock { left: 50%; width: max-content; max-width: calc(100vw - 2 * var(--edge)); bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); }
+.ninja-dock .btn { background: var(--bg); color: var(--ink); }
+.room[data-room="x-ray"] canvas { cursor: none; }
+@media (hover: hover) { .ninja-dock .btn:hover { background: color-mix(in oklab, var(--bg) 78%, white); } }
+@media (max-width: 720px) { .ninja-dock { bottom: auto; top: 74px; } .ninja-dock .btn { background: var(--ink); color: var(--bg); } }
+/* black on this red is just legible: nothing may take any of it away */
+[data-room=x-ray] { --ink: #08080a; }
+[data-room=x-ray] .label .hint { opacity: 1; }

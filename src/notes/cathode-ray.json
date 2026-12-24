@@ -1,0 +1,5 @@
+{
+  "how": "Text sits in a small grid of characters. One pass turns it into scan lines, the next lets the phosphor fade, and the last bends, masks and blooms the picture the way a tube does. The monitor was modelled in Blender and lit eight ways: by the room, by each of six fields of its own screen, and once as a mirror. The page adds these up, so the case glows with whatever is on the glass. In edit, your code compiles on your graphics card while you type.",
+  "code": "float y = r.y * uLines, c = floor(y);\nfor (int i = -1; i <= 1; i++) {\n  float l = c + .5 + float(i), d = y - l;\n  vec3 q = texture(uPhos, vec2(r.x, l / uLines)).rgb;\n  vec3 w = mix(vec3(.34), vec3(.62), clamp(q, 0., 1.));\n  s += q * exp(-d * d / (w * w)) * 1.12;\n}",
+  "says": "Every scan line is drawn again as a soft beam that swells where it is bright, which is what the real thing does."
+}

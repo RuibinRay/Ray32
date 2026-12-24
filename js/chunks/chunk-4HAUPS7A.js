@@ -1,0 +1,2 @@
+/* RAY[32]. The readable source is in src/. */
+async function a(t){try{return await navigator.clipboard.writeText(t),!0}catch{}let o=document.activeElement,e=document.createElement("textarea");e.value=t,e.readOnly=!0,e.setAttribute("aria-hidden","true"),e.style.cssText="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0",document.body.append(e),e.focus({preventScroll:!0}),e.setSelectionRange(0,t.length);let r=!1;try{r=document.execCommand("copy")}catch{}return e.remove(),o?.focus?.({preventScroll:!0}),r}export{a};

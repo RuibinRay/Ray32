@@ -1,0 +1,5 @@
+{
+  "how": "Nobody modelled these balloons. Each letter is two flat sheets of foil, welded along the edge and blown up in a simulation, so the creases sit where real foil would put them. The shine is a room that exists only as a reflection: a tall window, two rows of lamps, sun on the floor. A popped balloon lets go of hundreds of pieces of paper, and each one flies by itself. The words are ordinary links on a painted wall, with everything that moves drawn in front of them.",
+  "code": "vel[q] = (ux - un * nx) * edge + un * nx * flat + wx;\nvel[q + 1] = (uy - un * ny) * edge + un * ny * flat + wy - 14 * dt;\nvel[q + 2] = (uz - un * nz) * edge + un * nz * flat + wz;",
+  "says": "Air stops a piece of paper about seven times harder when it falls flat than when it falls edge on. That is the whole secret of fluttering."
+}

@@ -1,0 +1,6 @@
+{
+  "how": "Every pixel sends a photon backwards into curved space and follows it, step by step, along the path gravity allows. Some swing round the hole and leave for the stars. Some fall in, and that is the black. Nobody drew the thin ring of light or the disc standing up over the top: they are what the sum leaves behind. The gas runs on real orbits, so the side rushing at you is brighter. The clock is Einstein's formula for someone hovering where you are.",
+  "code": "float k1 = u * (1.5 * u - 1.);\nfloat a2 = u + .5 * h * (v + .25 * h * k1), k2 = a2 * (1.5 * a2 - 1.);\nfloat a3 = u + h * (v + .5 * h * k2), k3 = a3 * (1.5 * a3 - 1.);\nu += h * (v + h * (k1 + 2. * k2) / 6.);\nv += h * (k1 + 4. * k2 + k3) / 6.;",
+  "says": "One step of light past a black hole, where u is one over the distance. Take out the 1.5 and the light goes straight.",
+  "made": "The path is the one Karl Schwarzschild's 1916 solution of Einstein's equations gives."
+}

@@ -1,0 +1,350 @@
+/* RESPRAY. First the booth, then eight designs for the same page. The markup is in src/rooms/respray/page.js. */
+@import url('https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Besley:ital,wght@0,500..900;1,500..900&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=Arimo:wght@400;700&family=Familjen+Grotesk:wght@500;700&family=Inter+Tight:wght@500;700&family=Jost:wght@400;500;600&family=League+Gothic&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Overpass:wght@400;600;800&family=Sancreek&family=Tenor+Sans&family=Tinos:wght@400;700&family=Ultra&display=block');
+
+/* ------------------------------------------------------------------ the booth */
+[data-room=respray] #stage { cursor: none; touch-action: none; background: var(--bg); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+[data-room=respray] #stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.panel { position: absolute; overflow: hidden; background: #fff; }
+:is(.panel, .paints):not(.ready) { opacity: 0; visibility: hidden; }
+:is(.panel, .paints).ready { transition: opacity .4s var(--out); }
+html.clean :is(.panel, .paints).ready { transition: none; }
+.panel .page { transform: scale(var(--zoom)); transform-origin: 0 0; }
+.panel .page[inert] { visibility: hidden; }
+.panel a { cursor: pointer; -webkit-user-drag: none; }
+.spraying a { cursor: none; }
+.panel a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px #000; border-radius: 2px; }
+
+.paints { position: fixed; left: var(--x); top: calc(var(--y) + 14px); width: var(--w); display: flex; align-items: center; gap: 22px; z-index: 5; }
+.lids { display: flex; gap: 4px; margin-left: -6px; }
+.lid { position: relative; width: 44px; height: 48px; padding: 0 0 4px; border-radius: 12px; transition: transform .25s var(--out); }
+.lid svg { display: block; width: 44px; height: 44px; overflow: visible; }
+.lid circle { transition: r .35s var(--out), stroke .2s, opacity .2s; }
+.lid .rim { fill: var(--c); stroke: rgb(20 18 14 / .3); stroke-width: 1; }
+.lid .track { fill: none; stroke: var(--ink); stroke-width: 2.5; opacity: 0; }
+.lid .full { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--f, 0)); transform: rotate(-90deg); transform-origin: 50% 50%; transition: none; opacity: 0; }
+.lid[aria-pressed=true] .track { opacity: .24; }
+.lid[aria-pressed=true] .full { opacity: 1; }
+.lid::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ink); transform: scale(.4); opacity: 0; transition: transform .3s var(--out), opacity .2s; }
+.lid.showing::after { transform: none; opacity: 1; }
+.lid:active { transform: scale(.95); }
+@media (hover: hover) { .lid:hover .rim { r: 17px; } .lid[aria-pressed=true]:hover .rim { r: 15.5px; } }
+/* the name of the paint stands on a strip of masking tape, so that the hose can hang behind it */
+.paints .name { padding: 5px 15px 6px; background: linear-gradient(#f3ead0, #eadfbf); color: #16140f; font-size: 15.5px; line-height: 1.3; white-space: nowrap; transform: rotate(-.7deg); clip-path: polygon(calc(100% - 0px) 0.0%, calc(100% - 3px) 12.5%, calc(100% - 0px) 25.0%, calc(100% - 3px) 37.5%, calc(100% - 0px) 50.0%, calc(100% - 3px) 62.5%, calc(100% - 0px) 75.0%, calc(100% - 3px) 87.5%, calc(100% - 0px) 100.0%, 0px 100.0%, 3px 87.5%, 0px 75.0%, 3px 62.5%, 0px 50.0%, 3px 37.5%, 0px 25.0%, 3px 12.5%, 0px 0.0%); } .paints .name b { font-weight: 650; }
+
+/* a phone on its side: the paints stand in a column beside the sheet, the way on moves to the left */
+@media (min-width: 721px) and (max-height: 559px) {
+  .paints { left: calc(var(--x) + var(--w) + 14px); top: calc(var(--m) - 160px); width: 44px; } .paints .name { display: none; }
+  .lids { flex-direction: column; gap: 0; margin: 0; } .lid { height: 40px; padding: 0; } .lid svg { margin-top: -2px; } .lid::after { left: 0; bottom: auto; top: 50%; margin: -2.5px 0 0; }
+  .room[data-room=respray] .label { max-width: 220px; } .room[data-room=respray] .label .line { font-size: 16px; } .room[data-room=respray] .label .hint { display: none; }
+  .room[data-room=respray] .next { right: auto; left: 164px; bottom: calc(var(--strip) + var(--edge) + 2px); } .room[data-room=respray] .next .word { height: 13px; }
+}
+@media (max-width: 720px) {
+  .paints { left: 0; right: 0; top: 58px; width: auto; justify-content: center; } .paints .name { display: none; } .lids { margin: 0; gap: 0; }
+  /* a shelf along the bottom of the booth: gun and hose pass behind it, so the words on it can always be read */
+  .room[data-room=respray] #ui::before { content: ''; position: fixed; left: 0; right: 0; bottom: var(--strip); height: 65px; background: linear-gradient(#d5d2cc, #c3c0ba); box-shadow: inset 0 1px 0 #efede9, 0 -8px 16px -6px rgb(30 26 20 / .34); pointer-events: none; }
+  .room[data-room=respray] .label { bottom: calc(var(--strip) + 12px); display: grid; grid-template: auto auto / auto auto; column-gap: 14px; align-items: center; }
+  .room[data-room=respray] .label h1 { font-size: 20px; align-self: end; }
+  .room[data-room=respray] .label .line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
+  .room[data-room=respray] .label .hint { margin: 3px 0 0; grid-area: 2 / 1 / 3 / 2; font-size: 13.5px; line-height: 1.2; white-space: nowrap; opacity: 1; }
+  .room[data-room=respray] .label .acts { margin: 0; grid-area: 1 / 2 / 3 / 3; } .room[data-room=respray] .label .btn { min-height: 32px; padding: 0 12px; font-size: 13.5px; position: relative; } .room[data-room=respray] .label .btn::after { content: ''; position: absolute; inset: -6px -4px; }
+  .room[data-room=respray] .next { bottom: calc(var(--strip) + 12px); gap: 5px; } .room[data-room=respray] .next .word { height: 14px; }
+  @media (max-width: 359px) { .lid { width: 39px; & svg { margin-left: -2.5px; } } .room[data-room=respray] .label { column-gap: 9px; } .room[data-room=respray] .label .btn { padding: 0 9px; font-size: 13px; } }
+}
+
+/* ------------------------------------------------------------------ the page, undressed */
+.page { position: absolute; left: 0; top: 0; width: 1080px; height: 720px; overflow: hidden; contain: strict; text-align: left; font-synthesis: none; -webkit-user-select: text; user-select: text; }
+.page[data-size=phone] { width: 360px; height: 640px; }
+.page > * { position: absolute; }
+.page > i { pointer-events: none; }
+.page :is(h1, h2, p, b, strong, em, i, span) { font-size: inherit; font-weight: inherit; font-style: inherit; line-height: inherit; letter-spacing: inherit; margin: 0; text-wrap-style: auto; }
+.page :is(h1, h2) { letter-spacing: 0; }
+.page a { text-decoration: none; }
+.page li img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ------------------------------------------------------------------ 1959, a concert poster from Zurich */
+[data-d=swiss] {
+  background: #e2231a url(../../assets/respray/swiss.svg) 0 0 / 100% 100%; color: #000; font: 500 17px/1.32 'Inter Tight', Arial, sans-serif;
+  & h1 { color: #fff; font-weight: 700; letter-spacing: -.04em; }
+  & li img { display: none; }
+  & li a { display: flex; }
+  & li b, & h2, & .state, & .cta { font-weight: 700; }
+  & li span { margin-left: auto; }
+  & a { transition: color .12s; }
+  @media (hover: hover) { & a:hover { color: #fff; } }
+  &[data-size=desk] {
+    & h1 { left: 36px; top: 24px; font-size: 118px; line-height: .87; width: 560px; }
+    & .intro { left: 40px; top: 352px; width: 250px; }
+    & .state { left: 330px; top: 352px; } & .state span { display: block; }
+    & h2 { left: 40px; top: 545px; }
+    & ol { left: 40px; top: 571px; width: 540px; columns: 2; column-gap: 40px; }
+    & li a { padding: 2.75px 0; }
+    & .cta { right: 36px; top: 659px; }
+  }
+  &[data-size=phone] {
+    background-image: url(../../assets/respray/swiss-s.svg); font-size: 14.5px;
+    & h1 { left: 16px; top: 12px; width: 330px; font-size: 64px; line-height: .87; }
+    & .intro { left: 18px; top: 196px; width: 204px; } & .state { left: 18px; top: 312px; } & .state span { display: block; }
+    & h2 { left: 18px; top: 414px; } & ol { left: 18px; right: 18px; top: 436px; columns: 2; column-gap: 20px; }
+    & li a { height: 39px; align-items: center; border-top: 1px solid rgb(0 0 0 / .55); } & li span { font-size: 13.5px; }
+    & .cta { left: 18px; top: 594px; padding: 10px 0; }
+  }
+}
+
+/* ------------------------------------------------------------------ 1965, a picture book cut from paper */
+[data-d=book] {
+  background: #8fd3f2 url(../../assets/respray/book.svg) 0 0 / 100% 100%; color: #16324f; font: 500 17px/1.42 Besley, Georgia, serif;
+  & h1 { font-weight: 800; letter-spacing: -.025em; }
+  & h1 b { color: #d93a1e; }
+  & h2 { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  & li img { display: none; }
+  & li a { display: grid; justify-items: center; text-align: center; line-height: 1.15; }
+  & li a::before { content: ''; width: 110px; height: 130px; background: url(../../assets/respray/book-things.svg) calc(var(--i) * -110px) 0; transform-origin: 50% 5px; transform: rotate(var(--r)); filter: drop-shadow(0 3px 1.5px rgb(11 42 68 / .28)); transition: transform .6s cubic-bezier(.34, 1.8, .5, 1); }
+  & li b { font-weight: 800; }
+  & .state { color: #fff8ea; font-weight: 700; letter-spacing: -.015em; }
+  & .cta { background: #ffc933; font-weight: 800; clip-path: polygon(1% 4%, 88% 0, 100% 48%, 88.5% 99%, 0 96%); transition: transform .3s cubic-bezier(.34, 1.6, .5, 1); }
+  & li:nth-child(1) { --i: 0; --r: -3deg; } & li:nth-child(2) { --i: 1; --r: 2deg; } & li:nth-child(3) { --i: 2; --r: -1deg; } & li:nth-child(4) { --i: 3; --r: 3deg; }
+  & li:nth-child(5) { --i: 4; --r: -2deg; } & li:nth-child(6) { --i: 5; --r: 1.5deg; } & li:nth-child(7) { --i: 6; --r: -3deg; } & li:nth-child(8) { --i: 7; --r: 2.5deg; }
+  @media (hover: hover) { & li a:hover::before { transform: rotate(calc(var(--r) * -4)); } & .cta:hover { transform: translateX(8px); } }
+  &[data-size=desk] {
+    & h1 { left: 46px; top: 34px; font-size: 83px; line-height: .98; width: 560px; }
+    & .intro { left: 788px; top: 82px; width: 206px; font-size: 15.5px; line-height: 1.36; }
+    & ol { left: 74px; top: 306px; width: 932px; display: flex; justify-content: space-between; }
+    & li { width: 110px; margin-top: calc(22px * var(--s)); }
+    & li:nth-child(1), & li:nth-child(8) { --s: .24; } & li:nth-child(2), & li:nth-child(7) { --s: .66; } & li:nth-child(3), & li:nth-child(6) { --s: .92; } & li:nth-child(4), & li:nth-child(5) { --s: 1.04; }
+    & li b { margin-top: 5px; font-size: 18px; } & li span { font-size: 15px; }
+    & .state { left: 46px; top: 652px; font-size: 32px; line-height: 1.2; } & .state span { display: inline; }
+    & .cta { left: 596px; top: 600px; padding: 10px 40px 12px 18px; font-size: 19px; }
+  }
+  &[data-size=phone] {
+    background-image: url(../../assets/respray/book-s.svg); font-size: 14px; line-height: 1.34;
+    & h1 { left: 17px; top: 13px; width: 300px; font-size: 45px; line-height: .97; } & .intro { left: 18px; top: 149px; width: 322px; }
+    & ol { left: 6px; top: 206px; width: 348px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 3px; } & li { height: 129px; }
+    & li a::before { width: 110px; height: 130px; zoom: .7; } & li b { font-size: 13.5px; } & li span { font-size: 11.5px; } & li a { line-height: 1.12; }
+    & .state { left: 18px; top: 583px; font-size: 19px; line-height: 1.18; } & .state span { display: block; }
+    & .cta { left: 16px; top: 508px; padding: 11px 32px 13px 14px; font-size: 15.5px; line-height: 1.2; }
+  }
+}
+
+/* ------------------------------------------------------------------ 1878, a playbill set in every fount in the shop */
+[data-d=bill] {
+  --k: #14110c; background: #ffc61a; color: var(--k); font: 400 17px/1.3 'Old Standard TT', 'Times New Roman', serif; text-align: center;
+  & .a { inset: 13px; border: 5px solid var(--k); outline: 1.5px solid var(--k); outline-offset: -11px; }
+  & h1 { inset: 0; pointer-events: none; text-transform: uppercase; }
+  & h1 > * { position: absolute; white-space: nowrap; line-height: 1; pointer-events: auto; }
+  & h1 b, & h1 strong { font-family: Ultra; } & h1 :is(em, span) { font-family: 'League Gothic'; }
+  & h2 { font-weight: 700; text-transform: uppercase; }
+  & li img { display: none; }
+  & li a { display: flex; align-items: baseline; }
+  & li b { font-family: 'League Gothic'; text-transform: uppercase; letter-spacing: .02em; }
+  & li:nth-child(even) b { font-family: Ultra; letter-spacing: 0; }
+  & li a::after { content: ''; order: 1; flex: 1; margin: 0 8px; height: 3px; background: radial-gradient(circle, var(--k) 1.25px, transparent 1.7px) 0 0 / 8px 3px; }
+  & li span { order: 2; font-style: italic; }
+  & .state { background: var(--k); color: #ffc61a; font-family: 'League Gothic'; text-transform: uppercase; }
+  & .cta { font-family: Ultra; text-transform: uppercase; white-space: nowrap; }
+  & .cta::before, & .cta::after { content: ''; position: absolute; background: url(../../assets/respray/fist.svg) center / contain no-repeat; transition: transform .25s cubic-bezier(.23, 1, .32, 1); }
+  & .cta::before { right: 100%; } & .cta::after { left: 100%; scale: -1 1; }
+  @media (hover: hover) { & li a:hover { background: var(--k); color: #ffc61a; box-shadow: 0 0 0 4px var(--k); --k: #14110c; } & li a:hover::after { background-image: radial-gradient(circle, #ffc61a 1.25px, transparent 1.7px); } & .cta:hover::before { transform: translateX(7px); } & .cta:hover::after { transform: translateX(7px); } }
+  &[data-size=desk] {
+    & h1 > * { transform-origin: 0 0; }
+    & h1 b { left: 46px; top: 27px; font-size: 118px; transform: scaleX(1.24); } & h1 span:nth-of-type(1) { left: 428px; top: 25px; font-family: Sancreek; font-size: 128px; transform: scaleX(1.565); }
+    & h1 em { left: 46px; top: 124px; font-size: 247px; transform: scaleX(1.482); }
+    & h1 span:nth-of-type(2) { left: 372px; top: 344px; font-size: 104px; } & h1 strong { left: 530px; top: 347px; font-size: 104px; }
+    & .b { left: 34px; right: 34px; top: 342px; height: 7px; border: solid var(--k); border-width: 4px 0 1.5px; }
+    & .intro { left: 48px; right: 48px; top: 360px; columns: 2; column-gap: 430px; font-size: 21.5px; line-height: 24.5px; }
+    & .state { left: 34px; right: 34px; top: 446px; font-size: 41px; line-height: 50px; letter-spacing: .055em; } & .state span { display: inline; }
+    & h2 { left: 0; right: 0; top: 505px; font-size: 19px; letter-spacing: .1em; }
+    & ol { left: 60px; right: 60px; top: 534px; columns: 2; column-gap: 56px; }
+    & li a { height: 27px; } & li b { font-size: 26px; line-height: 27px; } & li:nth-child(even) b { font-size: 18.5px; } & li span { font-size: 20px; }
+    & .cta { left: 50%; top: 649px; translate: -50%; font-size: 23px; line-height: 36px; padding: 0 16px; } & .cta::before, & .cta::after { width: 76px; height: 36px; top: 1px; }
+  }
+  &[data-size=phone] {
+    font-size: 15px;
+    & .a { inset: 7px; border-width: 4px; outline-offset: -8px; }
+    & h1 > * { transform-origin: 0 0; } & h1 b { left: 24px; top: 17px; font-size: 58px; transform: scaleX(.86); } & h1 span:nth-of-type(1) { left: 154px; top: 15px; font-family: Sancreek; font-size: 63px; transform: scaleX(.945); }
+    & h1 em { left: 23px; top: 60px; font-size: 138px; transform: scaleX(.843); } & h1 span:nth-of-type(2) { left: 53px; top: 183px; font-size: 71px; } & h1 strong { left: 161px; top: 184px; font-size: 71px; }
+    & .b { left: 18px; right: 18px; top: 181px; height: 5px; border: solid var(--k); border-width: 3px 0 1px; }
+    & .intro { left: 26px; right: 26px; top: 254px; line-height: 1.2; } & .state { left: 18px; right: 18px; top: 316px; font-size: 24px; line-height: 34px; letter-spacing: .012em; white-space: nowrap; }
+    & h2 { left: 0; right: 0; top: 359px; font-size: 13.5px; letter-spacing: .1em; }
+    & ol { left: 22px; right: 22px; top: 380px; display: grid; grid: repeat(4, 44px) / 1fr 1fr; } & li a { display: block; height: 44px; line-height: 1; } & li a::after { display: none; }
+    & li b { display: block; font-size: 25px; line-height: 24px; } & li:nth-child(even) b { font-size: 18px; } & li span { font-size: 15px; }
+    & .cta { left: 50%; translate: -50%; top: 570px; font-size: 16.5px; line-height: 44px; padding: 0 9px; } & .cta::before, & .cta::after { width: 50px; height: 24px; top: 10px; }
+  }
+}
+
+/* ------------------------------------------------------------------ 1994, the page after the contents in a heavy magazine */
+[data-d=scent] {
+  background: linear-gradient(rgb(18 4 13 / 0) 78%, rgb(18 4 13 / .84)), #14050f url(../../assets/respray/scent.webp) 50% 50% / cover; color: #f6dccf; font: 400 16.5px/1.62 'Tenor Sans', Optima, sans-serif;
+  & h1 { font-family: 'Bodoni Moda', Didot, serif; font-weight: 400; letter-spacing: -.02em; font-optical-sizing: auto; }
+  & h1 em, & li b, & .state { font-family: 'Bodoni Moda', Didot, serif; font-style: italic; }
+  & h2 { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  & li img { display: none; }
+  & li a { display: block; transition: opacity .3s; } & li b { display: block; }
+  & li span { color: #d3a7a2; transition: color .3s; }
+  & .cta { border-bottom: 1px solid currentColor; }
+  @media (hover: hover) { & ol:hover a { opacity: .45; } & ol a:hover { opacity: 1; } & ol a:hover span { color: inherit; } & .cta { transition: padding .5s cubic-bezier(.16, 1, .3, 1); } & .cta:hover { padding-right: 18px; } }
+  &[data-size=desk] {
+    & h1 { left: 60px; top: 52px; width: 560px; font-size: 116px; line-height: .9; }
+    & .intro { left: 66px; top: 400px; width: 330px; }
+    & ol { left: 66px; top: 530px; width: 560px; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; row-gap: 12px; }
+    & li { line-height: 1.24; } & li b { font-size: 24px; } & li span { font-size: 14.5px; }
+    & .state { right: 40px; bottom: 34px; font-size: 21px; line-height: 1.3; text-align: right; } & .state span { display: inline; }
+    & .cta { right: 42px; top: 50px; line-height: 1.7; }
+  }
+  &[data-size=phone] {
+    background: linear-gradient(#14050f 212px, rgb(20 5 15 / 0) 344px, rgb(20 5 15 / 0) 500px, rgb(18 4 13 / .86)), #14050f url(../../assets/respray/scent.webp) -211px 212px / 672px auto no-repeat; font-size: 14px; line-height: 1.5;
+    & h1 { left: 20px; top: 18px; width: 320px; font-size: 59px; line-height: .9; } & .intro { left: 22px; top: 188px; width: 262px; }
+    & ol { left: 22px; top: 277px; width: 150px; } & li a { height: 39px; line-height: 1.1; } & li b { font-size: 18.5px; } & li span { font-size: 12.5px; }
+    & .state { left: 22px; top: 594px; font-size: 14.5px; line-height: 1.25; } & .state span { display: block; } & .cta { right: 20px; top: 598px; font-size: 13.5px; }
+  }
+}
+
+/* ------------------------------------------------------------------ 1972, the map in the subway car */
+[data-d=metro] {
+  background: #fff url(../../assets/respray/metro.svg) 0 0 / 100% 100%; color: #111; font: 400 17px/1.3 Overpass, Arial, sans-serif;
+  & h1 { color: #fff; font-weight: 800; letter-spacing: -.035em; }
+  & h2, & li b { font-weight: 800; } & li b { display: block; }
+  & li img { display: none; }
+  & .state { font-weight: 800; letter-spacing: -.025em; }
+  & .state span { display: block; }
+  & .cta { background: #111; color: #fff; font-weight: 800; }
+  & .cta::before { content: ''; position: absolute; inset: 5px 0 auto; height: 2px; background: #fff; }
+  & .cta::after { content: ''; display: inline-block; width: 22px; height: 18px; margin-left: 12px; vertical-align: -2px; background: currentColor; clip-path: polygon(0 40%, 62% 40%, 38% 8%, 56% 0, 100% 50%, 56% 100%, 38% 92%, 62% 60%, 0 60%); transition: transform .2s; }
+  @media (hover: hover) { & li a:hover b { text-decoration: underline; text-decoration-thickness: 3px; } & .cta:hover::after { transform: translateX(5px); } }
+  &[data-size=desk] {
+    & h1 { left: 34px; top: 55px; font-size: 82px; line-height: 1; white-space: nowrap; }
+    & .intro { left: 36px; top: 196px; width: 300px; font-size: 18px; line-height: 1.34; }
+    & h2 { left: 36px; top: 336px; font-size: 18px; line-height: 20px; } & h2::before { content: ''; position: absolute; left: 0; top: -31px; width: 100px; height: 20px; background: radial-gradient(circle 9.5px at 10px 10px, #ee2e2e 9px, transparent 9.5px), radial-gradient(circle 9.5px at 35px 10px, #0b4dbb 9px, transparent 9.5px), radial-gradient(circle 9.5px at 60px 10px, #ff6319 9px, transparent 9.5px), radial-gradient(circle 9.5px at 85px 10px, #00933c 9px, transparent 9.5px); }
+    & li { position: absolute; line-height: 1.14; font-size: 16.5px; white-space: nowrap; } & li b { font-size: 19px; }
+    & li:nth-child(1) { left: 430px; top: 250px; } & li:nth-child(2) { left: 640px; top: 234px; } & li:nth-child(3) { left: 758px; top: 179px; } & li:nth-child(4) { left: 950px; top: 312px; }
+    & li:nth-child(5) { left: 304px; top: 438px; } & li:nth-child(6) { left: 524px; top: 438px; } & li:nth-child(7) { left: 812px; top: 415px; } & li:nth-child(8) { left: 696px; top: 535px; }
+    & .state { left: 36px; top: 612px; font-size: 38px; line-height: 1.02; }
+    & .cta { right: 34px; top: 630px; padding: 17px 20px 12px; font-size: 21px; line-height: 1.3; }
+  }
+  &[data-size=phone] {
+    background-image: url(../../assets/respray/metro-s.svg); font-size: 14.5px;
+    & h1 { left: 16px; top: 19px; width: 240px; font-size: 48px; line-height: .96; } & .intro { left: 17px; top: 172px; width: 326px; line-height: 1.32; }
+    & h2 { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    & ol { left: 40px; top: 246px; width: 310px; height: 184px; display: grid; grid: repeat(4, 46px) / 172px 1fr; grid-auto-flow: column; } & li a { display: block; height: 44px; padding: 5px 4px; line-height: 1.12; } & li b { font-size: 16.5px; } & li span { font-size: 13.5px; }
+    & .state { left: 17px; top: 502px; font-size: 27px; line-height: 1; } & .cta { left: 16px; right: 16px; top: 574px; padding: 17px 16px 11px; font-size: 18px; line-height: 1.2; } & .cta::after { float: right; margin-top: 1px; }
+  }
+}
+
+/* ------------------------------------------------------------------ 1995, someone's first home page */
+[data-d=desk] {
+  --g: #c0c0c0; --up: inset -1px -1px #000, inset 1px 1px #dfdfdf, inset -2px -2px #808080, inset 2px 2px #fff; --in: inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #000, inset -2px -2px #dfdfdf;
+  background: #008080; color: #000; font: 400 14px/1.25 Arimo, Arial, sans-serif;
+  & .a, & .b, & .c { background: var(--g); box-shadow: var(--up); }
+  & h1 { font: 700 40px/1 Tinos, 'Times New Roman', serif; text-align: center; background: var(--g); box-shadow: var(--in); }
+  & .intro { font-family: Tinos, 'Times New Roman', serif; text-align: center; }
+  & h2 { background: #000080; color: #fff; font-weight: 700; }
+  & ol { background: #fff; box-shadow: var(--in); }
+  & li a { display: grid; justify-items: center; text-align: center; }
+  & li img { border: 2px solid #0000ee; image-rendering: auto; }
+  & li b { color: #0000ee; text-decoration: underline; }
+  & .state { background: #ffffe1; box-shadow: var(--in); }
+  & .d { background: var(--g); box-shadow: inset 0 1px #dfdfdf, inset 0 2px #fff; }
+  & .cta { background: var(--g) url(../../assets/respray/desk-logo.svg) 9px 50% / 17px no-repeat; box-shadow: var(--up); font-weight: 700; }
+  & .cta:active { box-shadow: var(--in); }
+  @media (hover: hover) { & li a:hover b { background: #000080; color: #fff; text-decoration: none; } }
+  &[data-size=desk] {
+    background: url(../../assets/respray/desk-icons.svg) 978px 34px no-repeat #008080;
+    & .a { left: 28px; top: 24px; width: 846px; height: 320px; } & .a::before { content: ''; position: absolute; inset: 4px 4px auto; height: 26px; background: url(../../assets/respray/desk-logo.svg) 6px 50% / 16px no-repeat, url(../../assets/respray/desk-win.svg) right 4px center no-repeat #808080; }
+    & h1 { left: 36px; top: 58px; width: 830px; height: 278px; padding: 24px 20px 0; font-size: 84px; line-height: .98; letter-spacing: -.02em; }
+    & h1::after { content: ''; position: absolute; left: 90px; right: 90px; top: 203px; height: 4px; box-shadow: inset 0 2px #808080, inset 0 -2px #fff; }
+    & .intro { left: 156px; top: 272px; width: 590px; font-size: 20px; line-height: 1.15; }
+    & .b { left: 310px; top: 330px; width: 742px; height: 330px; }
+    & h2 { left: 314px; top: 334px; width: 734px; height: 26px; padding: 0 0 0 28px; line-height: 26px; font-size: 15px; background: url(../../assets/respray/desk-logo.svg) 6px 50% / 16px no-repeat, url(../../assets/respray/desk-win.svg) right 4px center no-repeat #000080; }
+    & ol { left: 318px; top: 364px; width: 726px; height: 288px; display: grid; grid: repeat(2, 1fr) / repeat(4, 1fr); padding: 13px 6px 2px; }
+    & li a { line-height: 1.2; } & li img { width: 108px; height: 81px; margin-bottom: 5px; } & li b { font-size: 16px; } & li span { font-size: 14.5px; }
+    & .c { left: 44px; top: 398px; width: 236px; height: 214px; } & .c::before { content: ''; position: absolute; inset: 4px 4px auto; height: 24px; background: url(../../assets/respray/desk-win.svg) right 4px center no-repeat #808080; }
+    & .state { left: 56px; top: 438px; width: 212px; height: 162px; padding: 68px 14px 0 16px; font: 700 19px/1.26 Arimo, Arial, sans-serif; background: url(../../assets/respray/desk-bulb.svg) 14px 14px / 44px no-repeat #ffffe1; } & .state span { display: inline; }
+    & .d { left: 0; right: 0; bottom: 0; height: 40px; } & .d::after { content: ''; position: absolute; right: 5px; top: 6px; width: 96px; height: 29px; box-shadow: inset 1px 1px #808080, inset -1px -1px #fff; background: url(../../assets/respray/desk-logo.svg) 72px 50% / 15px no-repeat; }
+    & .cta { left: 4px; bottom: 4px; height: 31px; padding: 0 14px 0 33px; font-size: 16px; line-height: 31px; }
+  }
+  &[data-size=phone] {
+    font-size: 12px;
+    & .a { left: 6px; top: 6px; width: 348px; height: 252px; } & .a::before { content: ''; position: absolute; inset: 4px 4px auto; height: 22px; background: url(../../assets/respray/desk-logo.svg) 5px 50% / 13px no-repeat, url(../../assets/respray/desk-win.svg) right 3px center / 54px no-repeat #808080; }
+    & h1 { left: 13px; top: 35px; width: 334px; height: 216px; padding: 9px 55px 0; font-size: 48px; line-height: .92; letter-spacing: -.02em; } & .intro { left: 30px; top: 183px; width: 300px; font-size: 15px; line-height: 1.12; }
+    & h1::after { content: ''; position: absolute; left: 30px; right: 30px; top: 142px; height: 4px; box-shadow: inset 0 2px #808080, inset 0 -2px #fff; }
+    & .b { left: 6px; top: 264px; width: 348px; height: 236px; } & h2 { left: 10px; top: 268px; width: 340px; height: 22px; padding-left: 24px; line-height: 22px; font-size: 13px; background: url(../../assets/respray/desk-logo.svg) 5px 50% / 13px no-repeat, url(../../assets/respray/desk-win.svg) right 3px center / 54px no-repeat #000080; }
+    & ol { left: 13px; top: 293px; width: 334px; height: 200px; display: grid; grid: repeat(2, 1fr) / repeat(4, 1fr); padding: 9px 3px 0; } & li a { line-height: 1.15; } & li img { width: 66px; height: 50px; margin-bottom: 3px; border-width: 1.5px; } & li b { font-size: 13px; } & li span { font-size: 11.5px; }
+    & .c { left: 22px; top: 506px; width: 316px; height: 86px; } & .c::before { content: ''; position: absolute; inset: 4px 4px auto; height: 18px; background: url(../../assets/respray/desk-win.svg) right 3px center / 48px no-repeat #808080; }
+    & .state { left: 29px; top: 531px; width: 302px; height: 54px; padding: 9px 10px 0 56px; font: 700 15px/1.2 Arimo, Arial, sans-serif; background: url(../../assets/respray/desk-bulb.svg) 14px 11px / 32px no-repeat #ffffe1; } & .state span { display: block; }
+    & .d { left: 0; right: 0; bottom: 0; height: 42px; } & .cta { left: 3px; bottom: 3px; height: 34px; padding: 0 12px 0 32px; font-size: 14.5px; line-height: 34px; }
+  }
+}
+
+/* ------------------------------------------------------------------ 2024, two inks through a risograph */
+[data-d=riso] {
+  --pink: #ff4fa8; --teal: #00838f; --both: #00285e; background: #f3f2ef; color: var(--both); font: 700 17px/1.28 'Familjen Grotesk', Arial, sans-serif;
+  & > *, & h1 > *, & li a::before, & li a::after { mix-blend-mode: multiply; }
+  & h1 { font: 400 90px/.86 'Bagel Fat One', Arial, sans-serif; }
+  & h1 b { color: var(--teal); }
+  & h1 > :not(b) { color: var(--pink); }
+  & .a { background: var(--pink); }
+  & .b, & .c { width: 26px; height: 26px; background: radial-gradient(circle, transparent 6.5px, var(--teal) 7px 8.2px, transparent 8.7px), linear-gradient(var(--teal), var(--teal)) 50% / 1.3px 100% no-repeat, linear-gradient(var(--teal), var(--teal)) 50% / 100% 1.3px no-repeat; filter: drop-shadow(2.5px 1.5px 0 var(--pink)); }
+  & h2 { color: var(--teal); }
+  & li a { display: block; position: relative; }
+  & li img { visibility: hidden; }
+  & li a::before { content: ''; position: absolute; left: 0; top: 0; background: var(--teal); -webkit-mask: var(--h) center / cover; mask: var(--h) center / cover; mask-mode: luminance; transition: translate .25s; }
+  & li a::after { content: ''; position: absolute; background: var(--pink); z-index: -1; transition: translate .25s; }
+  & li b { display: block; }
+  & li:nth-child(1) { --h: url(../../assets/respray/h-holdfast.png); } & li:nth-child(2) { --h: url(../../assets/respray/h-horae.png); } & li:nth-child(3) { --h: url(../../assets/respray/h-racimo.png); } & li:nth-child(4) { --h: url(../../assets/respray/h-kalypt.png); }
+  & li:nth-child(5) { --h: url(../../assets/respray/h-fragua.png); } & li:nth-child(6) { --h: url(../../assets/respray/h-longhand.png); } & li:nth-child(7) { --h: url(../../assets/respray/h-rica-beef.png); } & li:nth-child(8) { --h: url(../../assets/respray/h-hola-ola.png); }
+  & .state { color: var(--teal); font: 400 40px/1 'Bagel Fat One', Arial, sans-serif; }
+  & .cta { display: grid; place-items: center; text-align: center; background: var(--teal); color: #f3f2ef; border-radius: 50%; font: 400 27px/.98 'Bagel Fat One', Arial, sans-serif; transition: rotate .4s cubic-bezier(.34, 1.6, .5, 1); }
+  @media (hover: hover) { & li a:hover::before { translate: -4px -3px; } & li a:hover::after { translate: 5px 4px; } & .cta:hover { rotate: -8deg; } }
+  &[data-size=desk] {
+    & .a { left: -30px; top: -40px; width: 690px; height: 350px; transform: rotate(-3deg); }
+    & .b { left: 1034px; top: 20px; } & .c { left: 20px; top: 674px; }
+    & h1 { left: 26px; top: -62px; width: 760px; } & h1 b { display: block; font-size: 440px; line-height: .98; letter-spacing: -.02em; height: 402px; }
+    & h1 > :not(b) { font-size: 92px; line-height: .9; }
+    & .intro { left: 786px; top: 52px; width: 236px; font-size: 19px; line-height: 1.26; }
+    & .state { left: 762px; top: 392px; width: 300px; font-size: 41px; line-height: .98; }
+    & .cta { left: 846px; top: 188px; width: 184px; height: 184px; padding: 0 22px; rotate: 9deg; font-size: 30px; }
+    & h2 { display: none; }
+    & ol { left: 40px; top: 536px; width: 1000px; display: flex; justify-content: space-between; }
+    & li { width: 118px; line-height: 1.12; } & li img { height: 96px; } & li b { margin-top: 8px; font-size: 18px; } & li span { font-size: 15.5px; }
+    & li a::before { width: 118px; height: 96px; } & li a::after { left: 7px; top: 6px; width: 118px; height: 96px; } & li:nth-child(3n+2) a::after { border-radius: 50%; } & li:nth-child(3n) a::after { left: -6px; top: -6px; }
+  }
+  &[data-size=phone] {
+    font-size: 14.5px;
+    & .a { left: -20px; top: -30px; width: 320px; height: 176px; transform: rotate(-3deg); } & .b { left: 326px; top: 8px; } & .c { display: none; }
+    & h1 { left: 11px; top: -28px; width: 345px; font-size: 45px; line-height: .9; } & h1 b { display: block; font-size: 206px; line-height: .98; letter-spacing: -.02em; height: 193px; }
+    & .intro { left: 16px; top: 262px; width: 200px; line-height: 1.22; } & .cta { left: 234px; top: 226px; width: 112px; height: 112px; padding: 0 12px; font-size: 19px; rotate: 9deg; }
+    & h2 { display: none; } & ol { left: 14px; top: 360px; width: 332px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px 10px; } & li { line-height: 1.08; } & li img { height: 58px; } & li b { margin-top: 5px; font-size: 13.5px; } & li span { font-size: 11.5px; white-space: nowrap; }
+    & li a::before { width: 100%; height: 58px; } & li a::after { left: 4px; top: 4px; width: 100%; height: 58px; } & li:nth-child(3n+2) a::after { border-radius: 50%; } & li:nth-child(3n) a::after { left: -4px; top: -4px; }
+    & .state { left: 14px; top: 566px; width: 340px; font-size: 32px; line-height: .98; }  & .state span { display: block; }
+  }
+}
+
+/* ------------------------------------------------------------------ 1935, white lines on a sun print */
+[data-d=plan] {
+  --l: rgb(255 255 255 / .9); background: url(../../assets/respray/plan.svg) 0 0 / 100% 100%, radial-gradient(120% 130% at 32% 28%, #2a5ad0, #1a43b0 52%, #143488); color: #fff; font: 400 17px/1.36 Jost, Futura, sans-serif;
+  & .a { left: 0; top: 0; background: url(../../assets/respray/plan-draft.svg) 0 0 / 100% 100%; z-index: 1; }
+  & h1 b { font-weight: 500; color: #2452c6; -webkit-text-stroke: 3.6px #fff; paint-order: stroke fill; }
+  & h1 { font-weight: 400; }
+  & h2 { font-weight: 500; }
+  & li a { display: flex; align-items: center; border-bottom: 1px solid rgb(255 255 255 / .42); position: relative; }
+  & li img { filter: grayscale(1) contrast(1.12) brightness(1.12); mix-blend-mode: screen; opacity: .92; outline: 1px solid rgb(255 255 255 / .6); }
+  & li b { font-weight: 500; }
+  & .cta { font-weight: 500; border: 1.7px solid #fff; outline: 1px solid var(--l); outline-offset: -6px; text-align: center; transition: background .15s, color .15s; }
+  @media (hover: hover) { & li a:hover { background: rgb(255 255 255 / .16); } & .cta:hover { background: #fff; color: #1a43b0; } }
+  &[data-size=desk] {
+    & .a { width: 720px; height: 620px; } & h1 { left: 0; top: 0; } & h1 > * { display: inline-block; } & h1 { width: 700px; padding: 26px 0 0 78px; font-size: 53.5px; line-height: 1; letter-spacing: .005em; word-spacing: .06em; }
+    & h1 b { display: block; font-size: 356px; line-height: 1.12; letter-spacing: -.01em; height: 420px; }
+    & h2 { left: 740px; top: 44px; font-size: 21px; }
+    & ol { left: 740px; top: 78px; width: 300px; border-top: 1px solid rgb(255 255 255 / .42); }
+    & li a { height: 60px; gap: 13px; } & li img { width: 64px; height: 48px; } & li b { font-size: 19px; } & li span { margin-left: auto; font-size: 17px; }
+    & .intro { left: 82px; top: 574px; width: 300px; } & .state { left: 452px; top: 571px; font-size: 23px; line-height: 1.24; } & .state span { display: block; }
+    & .cta { left: 740px; top: 604px; width: 300px; height: 74px; line-height: 71px; font-size: 24px; }
+  }
+  &[data-size=phone] {
+    background: url(../../assets/respray/plan-s.svg) 0 0 / 100% 100%, radial-gradient(120% 130% at 32% 28%, #2a5ad0, #1a43b0 52%, #143488); font-size: 14.5px;
+    & .a { left: -9px; top: 9px; width: 302.4px; height: 260.4px; background-image: url(../../assets/respray/plan-draft-s.svg); }
+    & h1 { left: 0; top: 0; width: 356px; padding: 20px 0 0 24px; font-size: 28.5px; line-height: 1; } & h1 > * { display: inline-block; } & h1 b { display: block; font-size: 149.5px; line-height: 1.12; letter-spacing: -.01em; height: 180px; -webkit-text-stroke-width: 2.8px; }
+    & .intro { left: 25px; top: 240px; width: 306px; line-height: 1.3; } & h2 { left: 25px; top: 312px; font-size: 16px; }
+    & ol { left: 25px; top: 338px; width: 310px; display: grid; grid: repeat(4, 43px) / 1fr 1fr; column-gap: 14px; } & li a { height: 43px; gap: 8px; flex-wrap: wrap; align-content: center; padding-left: 54px; line-height: 1.1; } & li img { position: absolute; left: 0; top: 4px; width: 46px; height: 34px; } & li b { width: 100%; font-size: 15px; } & li a { row-gap: 1px; } & li span { font-size: 12.5px; }
+    & .state { left: 25px; top: 520px; font-size: 17px; line-height: 1.2; } & .state span { display: block; } & .cta { left: 180px; top: 546px; width: 155px; height: 62px; line-height: 59px; font-size: 17px; }
+  }
+}

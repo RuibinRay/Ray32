@@ -1,0 +1,17 @@
+.sand-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); gap: 8px; width: max-content; }
+.sand-word { width: 178px; min-height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid color-mix(in oklab, var(--ink) 40%, transparent); background: color-mix(in oklab, var(--bg) 82%, transparent); color: var(--ink); font-size: 16px; }
+.sand-word::placeholder { color: color-mix(in oklab, var(--ink) 78%, transparent); opacity: 1; }
+.sand-word:focus { outline: 2px solid #f6be6e; outline-offset: 2px; }
+.sand-pics { display: flex; gap: 6px; }
+.sand-dock .chip { min-height: 40px; }
+.sand-dock .chip:not([aria-pressed="true"]) { background: color-mix(in oklab, var(--bg) 82%, transparent); }
+/* sand may fly past the words, so they carry their own shade */
+.label .line, .label .hint, .next, .top { text-shadow: 0 0 3px #0d0616, 0 0 9px #0d0616, 0 0 20px #0d0616; }
+.label h1, .next .word { filter: drop-shadow(0 0 7px rgb(13 6 22 / .85)); }
+@media (max-width: 1180px) and (min-width: 721px) { .sand-dock { bottom: auto; top: 84px; } }
+@media (max-width: 720px) {
+  .sand-dock { bottom: auto; top: 70px; width: calc(100vw - 32px); flex-direction: column; align-items: stretch; }
+  .sand-word { width: 100%; min-height: 44px; }
+  .sand-pics { gap: 5px; }
+  .sand-pics .chip { flex: 1 1 auto; justify-content: center; text-align: center; padding-inline: 6px; font-size: 14px; white-space: nowrap; }
+}

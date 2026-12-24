@@ -1,0 +1,5 @@
+{
+  "how": "Browsers hand every page a lot without asking: the clock, the languages, the screen, the graphics chip. The file is typed from that, and it says which lines are facts and which are guesses. While you move, simple geometry turns the pointer into metres, speed, shaking, and the arc of an elbow. The burn is one calculation: how far each spot lies behind the edge of the fire. That number decides between paper, brown, ember, char and nothing. Nothing leaves the tab.",
+  "code": "float reach = uSpan * pow(since / uDur, 1.22);\ne = max(e, reach - length(d) + rough);\nfloat brown = smoothstep(-46., -4., e + fray.x);\nfloat black = smoothstep(-9., 1.5, e + fray.y);\nfloat ember = exp(-pow((e - 2.5) / 2.6, 2.));\nfloat hole = smoothstep(end, end + 2.5, e + fray.z);",
+  "says": "The number e says how far this spot lies behind the edge of the fire, and the last four lines turn it into brown, black, ember and hole, with rough and fray as the noise that makes the edges ragged."
+}

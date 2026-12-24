@@ -1,0 +1,23 @@
+/* The painted room is the canvas at the back, the words hang on its wall, and everything that flies is drawn in front of both. */
+.room #stage > .air { z-index: 2; pointer-events: none; }
+.mural { position: absolute; z-index: 1; pointer-events: none; user-select: none; -webkit-user-select: none; --cap: 24px; }
+.mural p { font-size: calc(var(--cap) / .7); font-weight: 700; line-height: 1.24; letter-spacing: -.012em; text-wrap: pretty; }
+.mural a, .mural button { pointer-events: auto; }
+.mural .name { display: inline-block; margin: -.3em .16em -.3em .02em; padding: .3em 0; }
+.mural .name svg { height: calc(var(--cap) * 1.06); width: auto; overflow: visible; fill: transparent; stroke: color-mix(in oklab, var(--ink) 72%, var(--bg)); stroke-width: 1.25px; stroke-linejoin: round; }
+.mural .end { white-space: nowrap; } .mural .end .name { margin-right: .02em; } .mural .end i { font-style: normal; margin-right: .1em; }
+.mural .name path { vector-effect: non-scaling-stroke; transition: fill .35s var(--out), stroke .35s var(--out); }
+.mural .name.on path { fill: var(--c); stroke: var(--c); }
+.mural .num path { fill: var(--ink); stroke: var(--ink); }
+.mural .num { margin: 0 .04em; padding: 0; }
+@media (hover: hover) { .mural a.name:hover path { fill: var(--c); stroke: var(--c); } .mural a.name.on:hover path { fill: var(--ink); stroke: var(--ink); } .mural .say:hover { text-decoration-thickness: .16em; } }
+.mural .say { font-weight: inherit; letter-spacing: inherit; text-decoration: underline; text-decoration-thickness: .075em; text-underline-offset: .15em; margin: -.15em 0; padding: .15em 0; }
+.reel { margin: auto; padding: 0; border: 0; width: min(92vw, 1180px, (100svh - 120px) * 16 / 9); background: none; color: var(--ink); overflow: visible; }
+.reel .screen { position: relative; }
+.reel::backdrop { background: rgb(24 8 22 / .82); }
+.reel video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; }
+.reel.tall { width: min(92vw, (100svh - 120px) * 9 / 16); }
+.reel.tall video { aspect-ratio: 9 / 16; }
+.reel .btn, .reel .btn:hover { display: block; margin: 14px auto 0; background: #fbeef7; color: #150a13; }
+/* a finger needs more room than the letters give it */
+@media (pointer: coarse) { .mural .say, .mural a.name { position: relative; } .mural .say::after, .mural a.name::after { content: ''; position: absolute; inset: -7px -2px; } }

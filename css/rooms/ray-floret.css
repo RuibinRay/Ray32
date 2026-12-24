@@ -1,0 +1,13 @@
+/* The words stand on grass and on sky while the light changes. Each part takes the ink that can be read there, and lies
+   on a soft patch in the colour of the grass or the sky of this moment (--turf and --roof, set by the room). */
+.room[data-ink=light] { --bg: #171c4a; }
+.room[data-low=light] :is(.label, .next) { --ink: #ffffff; --bg: #14203f; color: #ffffff; }
+.room[data-low=dark] :is(.label, .next) { --ink: #101114; --bg: #dff3c0; color: #101114; }
+.label::before, .next::before { content: ''; position: absolute; z-index: -1; inset: -34px -56px -40px -60px; background: radial-gradient(closest-side, var(--turf) 45%, transparent); opacity: .72; pointer-events: none; }
+.next::before { inset: -22px -44px -40px -40px; opacity: .6; }
+.top::before { content: ''; position: absolute; z-index: -1; inset: 0 0 -30px; background: linear-gradient(var(--roof) 30%, transparent); opacity: .55; pointer-events: none; }
+.label .line, .label .hint, .next { text-shadow: 0 0 3px var(--turf), 0 0 8px var(--turf); }
+.label .hint { opacity: 1; font-weight: 500; }
+/* letters and ground of a button change ink in the same instant: fading one of them would hide the words halfway */
+.label .btn { transition: transform .25s var(--out); }
+#stage canvas { cursor: none; }

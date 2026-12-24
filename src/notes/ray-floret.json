@@ -1,0 +1,6 @@
+{
+  "how": "Every daisy near you is bent into shape on the graphics card, one white floret at a time, from two numbers: how far the bloom is open and where it looks. Both sit on springs with their own temper, so the field turns late and overshoots like a crowd. The sun is your pointer. Drag it into the grass and it hangs there like a lantern: only the daisies it reaches wake up, and petals in front of it glow. Gusts cross the hill and bend flowers and grass alike.",
+  "code": "wish[k + c] += (want[c] - wish[k + c]) * notice;\nturn[k + c] += ((wish[k + c] - nose[k + c]) * firm\n  - turn[k + c] * drag) * dt;\nnose[k + c] += turn[k + c] * dt;",
+  "says": "Each head first notices the sun, some sooner than others, and then swings towards it on a spring that is a little too soft to stop in time.",
+  "made": "The white petals of a daisy are whole little flowers. Botanists call them ray florets."
+}

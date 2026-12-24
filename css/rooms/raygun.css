@@ -1,0 +1,7 @@
+.gun.gun { inset: 0; pointer-events: none; z-index: 3; }
+.gun .gun-again { position: absolute; left: 50%; top: 57%; translate: -50% 0; pointer-events: auto; background: var(--ink); color: var(--bg); box-shadow: none; font-size: 18px; padding: 0 24px; min-height: 50px; }
+.gun .gun-again[hidden] { display: none; }
+@media (hover: hover) { .gun .gun-again:hover { background: #a92f12; color: #fff; } }
+@media (max-width: 720px) { .gun .gun-again { top: 49%; } }
+@media (max-height: 520px) { .gun .gun-again { top: 60%; } }
+.clean .gun { display: none; }

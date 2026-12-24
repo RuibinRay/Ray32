@@ -1,0 +1,5 @@
+{
+  "how": "The wall is computed once: formwork, tie holes, trapped air, a crack, rust and three patches of old buff paint, lit by one sodium lamp and the last blue of the evening. Paint is kept as two maps, its colour and how thick it lies. A cap lays an even fan plus loose droplets, wet coats level out and turn glossy, and where a coat gets too heavy to hold, it lets go and runs. The stencil is a mask between the can and the wall.",
+  "code": "// too thick to hold: let go of a run\nif (wet[i] > limit[i]) {\n  const m = Math.min(3.2, wet[i] * .42);\n  run(x, y, m, 1.5 + m * .55, colour);\n}\n// a run gets slower as it leaves paint behind\nd.m -= dy * .017;",
+  "says": "A wall you can ruin for free: every coat, drip and droplet is worked out as you spray it."
+}

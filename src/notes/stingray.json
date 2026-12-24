@@ -1,0 +1,6 @@
+{
+  "how": "The surface is a sheet of 150,000 heights that push and pull their neighbours, so a finger leaves real rings. Sunlight goes through it one small square at a time. Each square is bent by the slope of the water and lands on the sand, and where many squares land on the same spot you get the bright net. The ray is a flat sheet of points with one wave running down both wings, and its tail is a chain that is dragged along behind.",
+  "code": "// t: snout to tail, a: spine to wing tip\nfloat late = 6.2832 * (t * 1.42 + a * .16 - phase);\nfloat more = pow(a, 1.75);\nfloat wave = A * more * sin(late) + both;",
+  "says": "The last line makes it swim: the wing rises and falls more the further out you go, and the wave comes later the closer you get to the tail.",
+  "made": "Modelled on the blue-spotted ribbontail ray, which hides under sand with only its eyes out. The striped fish are young golden trevally, which like to travel with something bigger."
+}

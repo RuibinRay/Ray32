@@ -1,0 +1,5 @@
+{
+  "how": "Every arc is a chain of short straight pieces with corners that wander. The arcs push each other away, rise with the warm gas and run to your finger. The light of each piece is added up from its start to its end with one formula, so the joints never show. The arcs are also the lamps: sixteen lights ride along with them and light the metal, the table, the wall and the letters, shadows included. The glass reflects the arcs, a night window and a door left ajar.",
+  "code": "float h = sqrt(d * d + a * a);\nfloat glow = (atan(t / h) - atan((t - L) / h)) / 3.14159 * a / h;",
+  "says": "The glow of one straight piece of lightning, d away from you and L long. Two arctangents replace adding up hundreds of points."
+}

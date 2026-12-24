@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gone astray · RAY[32]</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/Ray32/assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Spline+Sans+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="/Ray32/css/site.css">
+<style>
+body { min-height: 100svh; background: #000; color: #fff; --ink: #fff; --bg: #000; display: grid; align-content: center; gap: clamp(28px, 5vh, 56px); padding: 8vmin; overflow: hidden; }
+.miss { width: min(74vw, 900px); overflow: visible; }
+.miss .l { fill: #4b4c50; } .miss .a { fill: #101114; stroke: #8d9099; stroke-width: 1; }
+.miss .b { stroke: #fff; stroke-width: 1.500; stroke-dasharray: 700; stroke-dashoffset: 700; animation: fly 1.400s .200s cubic-bezier(.2,.7,.2,1) forwards; }
+.calm .miss .b { animation: none; stroke-dashoffset: 0; }
+@keyframes fly { to { stroke-dashoffset: 0; } }
+h1 { font-size: clamp(30px, 4.600vw, 58px); font-weight: 700; letter-spacing: -.025em; line-height: 1.08; text-wrap: balance; }
+p { margin-top: 14px; font-size: 19px; color: #c6c9d1; max-width: 44ch; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+</style>
+<script>try{if(localStorage.getItem('ray.calm')==='true')document.documentElement.classList.add('calm')}catch(e){}</script>
+</head>
+<body>
+<svg class="miss" viewBox="0 0 241.0 100" role="img" aria-label="A beam of light passes over the letters RAY and misses the A"><path class="l" transform="translate(0.00)" d="M0 0H51A30 30 0 0 1 64 57L79.900 85.400L72 100H47L36 78V100H0Z"/><path class="a" transform="translate(79.00)" d="M54 0L108 100H0Z"/><path class="l" transform="translate(141.00)" d="M0 0H38L50 25L62 0H100L69 60V100H54Z"/><path class="b" d="M-197 62L463 -86" fill="none"/></svg>
+<div><h1>This page has gone astray.</h1><p>The light missed it, or it was never here. There is a room for this, if you want one.</p></div>
+<nav><a class="btn" href="/Ray32/index.html">Back to the prism</a><a class="btn quiet" href="/Ray32/rooms/astray.html">Go to ASTRAY</a></nav>
+</body>
+</html>

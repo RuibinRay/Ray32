@@ -1,0 +1,5 @@
+{
+  "how": "Your lantern is a real shape: thin paper turned round an axis. For every pixel a ray finds the paper, then asks how close the flame is behind it and how thick the paper is there. Your words are ink that swallows the light. The thousands behind it are pictures of that same lantern, taken from ten heights and placed by the graphics chip. The lake mirrors a second picture of the night, shaken by small waves. Nothing you write is stored or sent.",
+  "code": "float e = max(dot(n, v), 0.) / (sqrt(d2) * d2);\nvec3 through = exp(-vec3(.38, .66, 1.18) * thick);",
+  "says": "How bright the paper is close to the flame, and how much of each colour gets through: red passes most easily, so thicker paper glows warmer."
+}

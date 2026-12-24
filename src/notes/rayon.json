@@ -1,0 +1,5 @@
+{
+  "how": "The satin is a net of 15,088 points, and the graphics card moves every one of them 2,400 times a second. Threads pull on their neighbours, folds resist, air drags. A 3D grid of distances tells each point how far it is from the hidden object, so the cloth can rest on it. The shine is worked out along the threads: each one is a tiny cylinder that smears the lamps sideways. The next object grows out of the last one while the cloth hides it.",
+  "code": "void thread(ivec2 o, float rest, float k) {\n  if (!has(c + o)) return;\n  vec3 d = X(o) - x;\n  float l = length(d), e = l - rest;\n  f += d / max(l, 1e-6) * e * (e > 0. ? k : k * .35);\n}",
+  "says": "Each thread pulls a point towards its neighbour, almost three times harder when it is stretched than when it is squeezed, and that difference is why cloth folds."
+}

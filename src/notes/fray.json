@@ -1,0 +1,5 @@
+{
+  "how": "The panel is one single yarn. Each stitch is a tube bent into a loop and hooked through the loop below, more than 900 of them, dyed cream or red from a small chart. The order of knitting is known, so pulling simply runs it backwards: when your hand is further away than the spare yarn can reach, one more stitch lets go. Loose yarn is a string of points that keeps the wave of its old loops. Sun, shadow and the dark between strands are computed from the same shapes.",
+  "code": "for (let k = 0; k < 16 && left > 0; k++) {\n  const short = reach() - spare();\n  if (short <= 0) break;\n  const n = clamp(short / GIVE, 0.02, left);\n  release(n); left -= n;\n}",
+  "says": "While the hand is further from the fabric than the spare yarn can reach, let go of as many stitches as are missing, then look again, because the yarn now leaves the fabric somewhere else."
+}

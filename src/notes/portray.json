@@ -1,0 +1,6 @@
+{
+  "how": "Every one of the 250,000 grains is a single pixel that remembers a place and a speed. The graphics card moves them all at once. A word or picture is turned into a map of how much sand belongs where, wind takes the old one apart, and a spring brings each grain to its new spot. Where grains pile up there is height, and one low lamp lights it. A photo you pick is read here in the page and is sent nowhere.",
+  "code": "v += (wind * (.55 + .9 * r.y) - v) * grip;\nfloat K = firm * pull * (.5 + r.z);\nfloat D = 1.42 * sqrt(K) + .5;\nv = (v + (home - p) * K * dt)\n  / (1. + D * dt + K * dt * dt);",
+  "says": "For every grain, in every frame: the wind grabs it, a spring tuned a little differently for each one pulls, and it lands where it belongs.",
+  "made": "The eye, the manta, the prism and the face are drawn by code when the page opens."
+}

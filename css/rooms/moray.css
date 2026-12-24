@@ -1,0 +1,18 @@
+.room[data-room=moray] { --bg: #000 !important; --ink: #fff; }
+.moray-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); width: max-content; max-width: 100vw; flex-wrap: nowrap; gap: 18px; }
+.moray-dock .set { display: flex; gap: 6px; }
+.moray-dock .chip { background: #000; }
+.moray-dock .chip[aria-pressed=true] { background: #fff; color: #000; }
+.moray-dock .lift { min-width: 128px; }
+@media (max-width: 1080px) and (min-width: 721px) { .moray-dock { bottom: 96px; left: auto; right: var(--edge); transform: none; } }
+@media (max-width: 720px) {
+  .moray-dock { top: 66px; bottom: auto; flex-direction: column; gap: 8px; }
+  .moray-dock .chip { min-height: 40px; padding: 0 13px; }
+}
+/* a phone on its side: one row at the foot */
+@media (max-height: 480px) and (min-aspect-ratio: 5/4) {
+  .moray-dock { top: auto; bottom: calc(var(--strip) + var(--edge) - 2px); left: 158px; right: 126px; width: auto; max-width: none; transform: none; flex-direction: row; justify-content: flex-start; gap: 9px; padding: 0 24px 0 6px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 24px), transparent); }
+  .moray-dock .set { flex: none; gap: 4px; }
+  .moray-dock .chip { flex: none; min-height: 40px; padding: 0 10px; font-size: 13.5px; }
+  .moray-dock .lift { order: -1; flex: none; min-width: 0; min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+}
