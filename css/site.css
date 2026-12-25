@@ -2,14 +2,24 @@
 @view-transition { navigation: auto; }
 
 :root {
+  color-scheme: only light;   /* the colours are the exhibits: no browser may turn them round by itself. Said again in the head of every page, before this file is there */
+  forced-color-adjust: none;   /* a contrast theme of Windows would paint the pages black and leave the pictures in them light. Every text here is measured against its picture; the panel to read (.how) keeps the visitor's own colours */
   --ink: #101114; --paper: #ffffff; --bg: #ffffff; --room: #888;
   --text: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --code: 'Spline Sans Mono', ui-monospace, Consolas, monospace;
   --out: cubic-bezier(.16, 1, .3, 1); --soft: cubic-bezier(.32, .72, 0, 1); --in: cubic-bezier(.7, 0, .84, 0);
   --edge: clamp(16px, 2.2vw, 32px); --strip: 12px;
+  /* the same margin for left and right, but clear of an iPhone's camera and round corners when it is held sideways. --notch: how much more that is */
+  --side: max(var(--edge), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --notch: calc(var(--side) - var(--edge));
+  --bar: 0px;   /* how much taller a phone's window gets when its address bar slides away */
+  --sure: 100vh;   /* the height that is always there. Phones up to Android 6 have no svh and would lose every rule that says it */
 }
+@supports (height: 1svh) { :root { --bar: calc(100vh - 100svh); --sure: 100svh; } }
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+/* A phone lays a grey box over whatever is touched: Safari over what answers to a tap, Chrome over what has the hand cursor. Here that can be the whole window, in PRAY for one.
+   So there is no box, and what can be pressed shows it itself (.btn, a and button below). Nor does the page zoom in after two quick taps; two fingers still do that.
+   Windows draws a white stripe along the right edge of a dark page: its scrollbar. Without a column of its own the bar takes the colour of the hall */
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; touch-action: manipulation; scrollbar-width: thin; scrollbar-color: rgb(128 128 128 / .65) transparent; }   /* no colour of its own: then the page's goes on behind everything a phone draws around it */
 body { margin: 0; font: 400 17px/1.5 var(--text); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 h1, h2, h3, p, figure, ul, ol, pre { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
@@ -18,6 +28,8 @@ p { text-wrap: pretty; }
 a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: .07em; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
+:where(a:not(.btn), button:not(.btn, .chip)):active { opacity: .6; }
+canvas, button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* a finger that rests on a picture means the picture, not the words around it */
 img, svg, canvas, video { display: block; }
 [hidden] { display: none !important; }
 ::selection { background: var(--ink); color: var(--bg); }
@@ -36,15 +48,27 @@ img, svg, canvas, video { display: block; }
 @media (hover: hover) { .btn:hover { transition: transform .25s var(--out), background .15s; background: color-mix(in oklab, var(--ink) 90%, var(--bg)); } .btn.quiet:hover { background: var(--ink); color: var(--bg); } }
 
 /* ------------------------------------------------------------------ rooms */
-.room { min-height: 100svh; overflow: hidden; overscroll-behavior: none; }
+.room { min-height: var(--sure); overflow: hidden; overscroll-behavior: none; }
 .room[data-scroll] { overflow: visible; }
 .room[data-ink=light] { --ink: #ffffff; }
-.room #stage { position: fixed; inset: 0; z-index: 0; }
+.room #stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; overflow: clip; }
+.room[data-scroll] #stage { bottom: auto; height: 100vh; }   /* where a page scrolls, the address bar comes and goes. The picture is as tall as the window ever gets and never changes its size */
+/* the first view, out of focus, from two tiny pictures inside the page (tools/cover.mjs): there with the first paint, behind everything, until the real picture lies over it */
+.room #stage::before { content: ''; position: absolute; z-index: -1; inset: -6%; background: var(--wide) center / cover no-repeat; filter: blur(20px); pointer-events: none; }
+@media (orientation: portrait) { .room #stage::before { background-image: var(--tall); } }
+.late .room #stage::before { background-image: var(--wide-late, var(--wide)); }   /* SUNRAY and TRAY look at the clock */
+@media (orientation: portrait) { .late .room #stage::before { background-image: var(--tall-late, var(--tall)); } }
+.room.lit #stage::before { opacity: 0; visibility: hidden; transition: opacity .35s .45s, visibility 0s .8s; }
+.cap .room #stage::before { content: none; }
 .room #stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .room #ui { position: fixed; z-index: 3; }
-.sorry { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); max-width: 40ch; font-size: 19px; text-align: center; }
+.instead { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* the film of a room instead of the room: its buttons go, and the words below stand on the colour they are made for */
+.filmed :is(#ui, #ui *, #stage > :not(.instead, .sorry), #stage > :not(.instead, .sorry) *) { visibility: hidden !important; }
+.room.filmed #stage::after { content: ''; position: absolute; inset: auto 0 0; height: 48%; background: linear-gradient(to top, var(--bg) 30%, transparent); }
+.sorry { position: absolute; left: 50%; top: calc(var(--edge) * 1.7 + 30px); transform: translateX(-50%); width: min(46ch, 100% - 2 * var(--side)); margin: 0; padding: 14px 20px; border-radius: 14px; background: #fff; color: #101114; font-size: 17px; line-height: 1.4; text-align: center; }
 
-.top { position: fixed; z-index: 20; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(var(--edge) * .85) var(--edge); pointer-events: none; color: var(--ink); }
+.top { position: fixed; z-index: 20; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(var(--edge) * .85) var(--side); pointer-events: none; color: var(--ink); }
 .top > * { pointer-events: auto; }
 .logo { font-size: 24px; display: block; text-decoration: none; }
 .tools { display: flex; gap: clamp(14px, 1.8vw, 26px); font-size: 15px; font-weight: 500; line-height: 24px; }
@@ -54,23 +78,26 @@ img, svg, canvas, video { display: block; }
 .logo::after, .tools a::after, .tools button::after { content: ''; position: absolute; inset: -12px -7px; }
 @media (hover: hover) { .tools a:hover, .tools button:hover { text-decoration: underline; } }
 
-.label { position: fixed; z-index: 4; left: var(--edge); bottom: calc(var(--strip) + var(--edge)); max-width: min(400px, calc(100vw - 2 * var(--edge))); pointer-events: none; }
-.label > * { pointer-events: auto; }
+.label { position: fixed; z-index: 4; left: var(--side); bottom: calc(var(--strip) + var(--edge)); max-width: min(400px, calc(100vw - 2 * var(--side))); pointer-events: none; }
+.label :is(a, button, input, select) { pointer-events: auto; }   /* not the box around them: it is wider than what it shows, and a room's own buttons may stand there */
 .label h1 { font-size: clamp(34px, 4.1vw, 62px); line-height: 1; pointer-events: none; }
 .label .line { margin-top: 14px; font-size: clamp(17px, 1.35vw, 20px); line-height: 1.32; font-weight: 500; max-width: 27ch; text-wrap: balance; pointer-events: none; }
 .label .hint { margin-top: 6px; font-size: 15px; line-height: 1.4; pointer-events: none; opacity: .82; }
 .label .acts { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
 
-.next { position: fixed; z-index: 4; right: var(--edge); bottom: calc(var(--strip) + var(--edge)); display: grid; justify-items: end; gap: 9px; text-decoration: none; font-size: 15px; font-weight: 500; }
+.next { position: fixed; z-index: 4; right: var(--side); bottom: calc(var(--strip) + var(--edge)); display: grid; justify-items: end; gap: 9px; text-decoration: none; font-size: 15px; font-weight: 500; }
 .next .word { height: 24px; transition: transform .5s var(--out); }
 .next span { display: inline-flex; align-items: center; gap: 7px; }
 .next i { width: 15px; height: 11px; display: block; transition: transform .5s var(--out); }
 .next i svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; }
 @media (hover: hover) { .next:hover i { transform: translateX(6px); } .next:hover .word { transform: translateX(-6px); } }
 
-.how { position: fixed; inset: auto auto calc(var(--strip) + var(--edge)) var(--edge); width: min(470px, calc(100vw - 2 * var(--edge))); max-height: calc(100svh - 120px); overflow: auto; margin: 0; padding: 24px 26px 22px; border: 0; border-radius: 16px; background: #fff; color: #101114; --ink: #101114; --bg: #fff; box-shadow: 0 24px 70px -18px rgb(10 12 20 / .5); font-size: 16px; opacity: 0; transform: translateY(14px) scale(.985); transform-origin: 0 100%; transition: opacity .28s, transform .45s var(--out), overlay .3s allow-discrete, display .3s allow-discrete; }
+.how { position: fixed; inset: auto auto calc(var(--strip) + var(--edge)) var(--side); width: min(470px, calc(100vw - 2 * var(--side))); max-height: calc(var(--sure) - 120px); overflow: auto; margin: 0; padding: 24px 26px 22px; border: 0; border-radius: 16px; background: #fff; color: #101114; --ink: #101114; --bg: #fff; box-shadow: 0 24px 70px -18px rgb(10 12 20 / .5); font-size: 16px; opacity: 0; transform: translateY(14px) scale(.985); transform-origin: 0 100%; transition: opacity .28s, transform .45s var(--out), overlay .3s allow-discrete, display .3s allow-discrete; }
 .how:popover-open { opacity: 1; transform: none; }
+@media (forced-colors: active) { .how { forced-color-adjust: auto; border: 1px solid; } }
 @starting-style { .how:popover-open { opacity: 0; transform: translateY(14px) scale(.985); } }
+/* without popovers it would lie invisible over the page and catch every touch: there src/engine/frame.js opens and shuts it */
+@supports not selector(:popover-open) { .how { display: none; z-index: 30; } .how.open { display: block; opacity: 1; transform: none; } }
 .how h2 { font-size: 22px; margin-bottom: 10px; }
 .how pre { margin: 16px 0 8px; padding: 13px 15px; border-radius: 10px; background: #eef0f3; overflow-x: auto; font: 400 13.5px/1.55 var(--code); tab-size: 2; }
 .how .says { font-size: 15px; color: #41454e; }
@@ -96,9 +123,7 @@ img, svg, canvas, video { display: block; }
 
 /* a room that is still warming up: light runs along the strip */
 .warming .spectrum::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 22%; background: linear-gradient(90deg, transparent, #fff, transparent); mix-blend-mode: overlay; pointer-events: none; animation: warm 1.1s linear infinite; }
-.haze { position: absolute; inset: -5%; background: center / cover no-repeat; filter: blur(30px); opacity: 0; animation: haze .45s ease-out forwards; }
 canvas.unseen { visibility: hidden !important; }
-@keyframes haze { to { opacity: 1; } }
 @keyframes warm { from { transform: translateX(-100%); } to { transform: translateX(460%); } }
 .calm.warming .spectrum::after, .calm .warming .spectrum::after { animation-duration: 3s; }
 
@@ -119,10 +144,10 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 @media (pointer: coarse) { input[type=range] { height: 44px; margin-block: -8px; } } /* room for a finger, without pushing anything away */
 
 /* moving between rooms: a slit of light opens at the angle of the A */
-::view-transition-group(root) { animation-duration: .85s; }
-::view-transition-old(root) { animation: .85s both room-out; mix-blend-mode: normal; }
-::view-transition-new(root) { animation: .85s both room-in var(--out); mix-blend-mode: normal; }
-@keyframes room-in { from { clip-path: polygon(63.4% 0, 63.8% 0, 36.6% 100%, 36.2% 100%); } to { clip-path: polygon(-60% 0, 190% 0, 160% 100%, -90% 100%); } }
+::view-transition-group(root) { animation-duration: .42s; }
+::view-transition-old(root) { animation: .42s both room-out; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: .42s both room-in cubic-bezier(.45, 0, .15, 1); mix-blend-mode: normal; }
+@keyframes room-in { from { clip-path: polygon(63.4% 0, 63.8% 0, 36.6% 100%, 36.2% 100%); } to { clip-path: polygon(-1% 0, 128.2% 0, 101% 100%, -28.2% 100%); } } /* the end is just past the edges of the window: all of the time is to be seen */
 @keyframes room-out { to { filter: brightness(1.25); } }
 .calm::view-transition-old(root), .calm::view-transition-new(root) { animation-duration: .01s; }
 
@@ -130,7 +155,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
   .tools { gap: 16px; font-size: 14px; }
   .tools .wide { display: none; } .how .still { display: block; }
   .logo { font-size: 21px; }
-  .label { bottom: calc(var(--strip) + 18px); max-width: calc(100vw - 2 * var(--edge)); }
+  .label { bottom: calc(var(--strip) + 18px); max-width: calc(100vw - 2 * var(--side)); }
   .label h1 { font-size: min(38px, 9.4vw); }
   .label .line { margin-top: 10px; max-width: 30ch; }
   .label .hint { font-size: 14px; }
@@ -141,6 +166,31 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
   .how { inset: auto 10px calc(var(--strip) + 10px); width: auto; }
 }
 @media (max-height: 520px) { .label .hint { display: none; } }
+/* a smaller phone on its side: the switch for the motion is found under How it works */
+@media (min-width: 721px) and (max-width: 812px) and (max-height: 480px) { .tools .wide { display: none; } .how .still { display: block; } }
+/* a small phone on its side whose browser shows no bars: a smaller title, so that it does not run into the exhibit */
+@media (min-width: 541px) and (max-width: 720px) and (min-height: 341px) and (max-height: 480px) { .label h1 { font-size: 27px; } .label .line { margin-top: 7px; max-width: 26ch; font-size: 14px; } .label .acts { margin-top: 10px; } }
+/* a very low window: a phone held sideways under the bars of its browser, or one that shows only half of the page because a second app has the
+   rest. The name and the button take two short lines, and the height goes to the room */
+@media (max-height: 340px), (max-width: 540px) and (max-height: 480px) {
+  .label { bottom: calc(var(--strip) + 11px); }
+  .label h1 { font-size: 20px; }
+  .label :is(.line, .hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
+  .label .acts { margin-top: 9px; }
+  .label .btn { position: relative; min-height: 32px; padding: 0 12px; font-size: 13.5px; }
+  .label .btn::after { content: ''; position: absolute; inset: -6px -4px; }
+  .next { bottom: calc(var(--strip) + 11px); gap: 8px; }
+  .next .word { height: 14px; }
+}
+/* a phone held upright whose keyboard has taken half of the window (browsers inside other apps, Firefox): what is being typed comes first */
+@media (max-width: 540px) and (max-height: 520px) { body:has(:is(input[type=text], textarea):focus) :is(.label, .next) { display: none; } }
 
 /* filming: ?cap&clean leaves only the exhibit */
 .clean #intro, .clean #caption, .clean #roll, .clean .top, .clean .label, .clean .next, .clean .spectrum, .clean .skip, .clean #ui { display: none !important; }
+/* for browsers that cannot mix colours yet: iPhones before iOS 16.2, Safari 15 on a Mac */
+@supports not (color: color-mix(in oklab, red, red)) {
+  .btn.quiet, .chip { box-shadow: inset 0 0 0 1.5px rgb(127 127 127 / .6); }
+  @media (hover: hover) { .btn:hover { background: var(--ink); } .chip:hover:not([aria-pressed=true], [aria-checked=true]) { background: rgb(127 127 127 / .22); } }
+  input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--ink) var(--p), rgb(127 127 127 / .45) var(--p)); }
+  input[type=range]::-moz-range-track { background: rgb(127 127 127 / .45); }
+}

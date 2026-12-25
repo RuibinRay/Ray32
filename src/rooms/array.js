@@ -8,10 +8,10 @@
  */
 import plan from './array/plan.json';
 import { Stage, CAP, calm, warming } from '../engine/stage.js';
-import { room, start } from '../engine/frame.js';
+import { room, start, notch } from '../engine/frame.js';
 import { toClipboard } from '../engine/clipboard.js';
 import { el } from './array/dom.js';
-import { clamp, damp, lerp, oklch, hexLinear, toSRGB } from '../engine/math.js';
+import { clamp, damp, lerp, oklch, hexLinear, toSRGB, upright } from '../engine/math.js';
 import { ROWS, STEPS, DRUMS, MAX, NOTES, BEATS, RANGE, key, pitch, chordName, stepTime, toLink, fromLink } from './array/song.js';
 import { machine } from './array/machine.js';
 import { codeView } from './array/code.js';
@@ -146,13 +146,14 @@ start(async () => {
   const stage = new Stage({ dpr: 2, budget: 5.2, touch: 'auto' }), G3 = machine(stage.canvas), awake = CAP ? null : warming(stage.host); stage.canvas.setAttribute('aria-hidden', 'true'); if (awake) stage.canvas.style.visibility = 'hidden';   // an undrawn canvas is black
   const load4 = (k) => (coming[k] ??= G3.load(k)), coming = {}; let at = [0, 0], U = 50, row = 0, foot = 1e5; const label = document.querySelector('#label'), nextLink = document.querySelector('.next');
   function place(w, h) {
-    const k = w <= 720 ? 'phone' : 'desk', m = plan[k], tall = m.h * C + 1.07 * S; if (k !== kind) build(k); load4(k); let mode, cw, x, y, line;
-    const lt = clean ? h - 20 : label.getBoundingClientRect().top, edge = clamp(w * 0.022, 16, 32), big = Math.min((w - 2 * edge) / m.w, (h - 90) * 0.55 / tall);
+    const k = upright(w, h) ? 'phone' : 'desk', m = plan[k], tall = m.h * C + 1.07 * S; if (k !== kind) build(k); load4(k); if (k !== 'phone') code.root.classList.remove('short');   // a phone that was unfolded: its few rows were pushed out of the way
+    let mode, cw, x, y, line;
+    const lt = clean ? h - 20 : label.getBoundingClientRect().top, edge = clamp(w * 0.022, 16, 32) + notch(), big = Math.min((w - 2 * edge) / m.w, (h - 90) * 0.55 / tall);
     if (k === 'phone') {
       const top = clean ? 10 : 56, foot = clean ? 10 : 74; mode = 'stack'; U = Math.min((w - 8) / m.w, (h - top - foot - (h < 620 ? 8 : 62)) / tall); const room_ = h - top - foot - U * tall; cw = Math.min(U * m.w - 8, 430); x = (w - U * m.w) / 2; line = clamp((room_ - 16) / 12.2, 14.5, 19); y = h - foot - U * tall; code.root.style.top = top + Math.max(0, (room_ - 14 - Math.min(room_ - 14, line * 12.2)) / 2) + 'px'; const short = room_ < 170; code.root.style.height = (short ? line * Math.max(1, Math.floor((room_ - 14) / line)) : Math.min(room_ - 14, line * 12.2)) + 'px'; code.root.classList.toggle('short', short); code.root.hidden = room_ < 40;
     } else if (h < 560 && !clean) {
       /* a phone on its side: the machine takes the height, the label keeps the left, the code steps back */
-      mode = 'beside'; const left = 236; U = Math.min((w - left - 2 * edge) / m.w, (h - 52 - 26) / tall); cw = 300; line = 20; x = w - edge - U * m.w; y = 48 + (h - 48 - 22 - U * tall) / 2; code.root.hidden = true;
+      mode = 'beside'; const left = 236 + notch(); U = Math.min((w - left - 2 * edge) / m.w, (h - 52 - 26) / tall); cw = 300; line = 20; x = w - edge - U * m.w; y = 48 + (h - 48 - 22 - U * tall) / 2; code.root.hidden = true;
     } else if (clean || (w >= 1000 && !(h > w && lt - 84 - big * tall > 300))) {      // side by side, unless the window stands upright and has room for the code underneath
       code.root.hidden = false;
       mode = 'beside'; const gap = w * 0.03, top = clean ? 0 : 78; cw = clamp(w * 0.27, 250, 470); U = Math.min((w - 2 * edge - cw - gap) / m.w, (h - top - (clean ? 40 : 96 + Math.max(0, h - 900) * 0.2)) / tall, clean ? 99 : (lt - top - 58) / ((m.pads.y + 8 * m.pads.py) * C)); const total = cw + gap + U * m.w; x = clean ? (w - total) / 2 + cw + gap : w - edge - U * m.w; const slack = h - top - (clean ? 0 : 110) - U * tall; y = top + Math.max(8, slack * (clean ? 0.5 : 0.42)); if (!clean) y = Math.min(y, Math.max(top, lt - 60 - U * (m.pads.y + 8 * m.pads.py) * C)); line = U * m.pads.py * C;
@@ -164,7 +165,7 @@ start(async () => {
     b.transform = `translate(${at[0]}px, ${at[1]}px)`; const v = { p: U, cos: C, 'pad-x': m.pads.x, 'pad-y': m.pads.y, px: m.pads.px, py: m.pads.py, nx: m.pads.nx, kr: m.kr, lift: TOP * S, 'dx': m.display[0], 'dy': m.display[1], 'dw': m.display[2], 'dh': m.display[3], 'mute-x': m.mutes.x }; for (const q in v) b.setProperty('--' + q, q === 'p' ? U.toFixed(3) + 'px' : String(v[q]));
     const r = D.scope.getBoundingClientRect(), pr = Math.min(2, devicePixelRatio || 1); D.scope.width = Math.round(r.width * pr); D.scope.height = Math.round(r.height * pr);
   }
-  await load4(innerWidth <= 720 ? 'phone' : 'desk'); stage.onResize(place); document.fonts?.ready.then(() => place(stage.w, stage.h));
+  await load4(upright(innerWidth, innerHeight) ? 'phone' : 'desk'); stage.onResize(place); document.fonts?.ready.then(() => place(stage.w, stage.h));
   code.params(true); ROWS.forEach((_, r) => code.muted(r, song.mute[r])); if (linked) say('A beat from a link.');
 
   /* ---- the console holds the same array */
@@ -197,4 +198,6 @@ start(async () => {
     if (G3.has(kind)) G3.draw(kind, M, TILT, { at, P: U, w: stage.w, h: stage.h, pr: stage.canvas.width / stage.w, hues, bg: BG, foot }); scope(dt);
   });
   window.__ready = true;
+  /* whoever turns the phone finds the other machine already there */
+  if (!CAP && matchMedia('(pointer: coarse)').matches) stage.after(.4, () => load4(kind === 'phone' ? 'desk' : 'phone').catch(() => {}));
 });

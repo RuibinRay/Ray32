@@ -7,6 +7,11 @@ class Sound {
     if (this.ctx) return;
     const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
     const c = (this.ctx = new Ctx());
+    /* Nobody looks: every sound rests, or the hiss of a spray can would go on in a tab in the background. Only a beat plays on (sound.plays, ARRAY).
+       And a phone call or a locked screen takes the sound away from an iPhone's page for good, unless somebody asks for it again: the next look does, and the next touch */
+    const again = () => { if (this.want && !document.hidden) c.resume().catch(() => {}); };   // always: right after a look away it may still say that it is running
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); else if (this.on && !this.plays) c.suspend().catch(() => {}); });
+    for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, again, { passive: true, capture: true });   // an iPhone lets a page sound once the finger has gone up, not before
     this.master = c.createGain(); this.master.gain.value = 0.8;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.release.value = 0.18;
     this.master.connect(comp).connect(c.destination);

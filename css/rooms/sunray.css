@@ -1,5 +1,5 @@
 /* SUNRAY: the clock and the day it runs through */
-.sun-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); width: min(440px, calc(100vw - 2 * var(--edge))); display: grid; gap: 12px; color: var(--ink); transition: color .35s; }
+.sun-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); width: min(440px, calc(100vw - 2 * var(--side))); display: grid; gap: 12px; color: var(--ink); transition: color .35s; }
 .sun-read { display: flex; align-items: center; gap: 14px; }
 .sun-clock svg { height: 30px; width: auto; fill: currentColor; }
 .sun-phase { flex: 1; font-size: 17px; font-weight: 500; line-height: 1; }
@@ -14,6 +14,9 @@ input.sun-slide[type=range]::-moz-range-thumb { width: var(--thumb); height: var
 .room .next { color: var(--ink); }
 @media (max-width: 1080px) and (min-width: 721px) { .sun-dock { bottom: auto; top: 78px; } }
 @media (max-width: 720px) {
-  .sun-dock { bottom: auto; top: 74px; gap: 4px; color: var(--top-ink, var(--ink)); }
+  .sun-dock { bottom: auto; top: 74px; gap: 4px; }
   .sun-clock svg { height: 26px; }
 }
+/* a phone held sideways: the controls stand on the right under the menu, the exhibit has the middle to itself */
+@media (min-width: 541px) and (max-height: 480px) { .sun-dock { left: auto; right: var(--side); top: calc(var(--edge) * .85 + 32px); bottom: auto; transform: none; width: 246px; grid-template-columns: minmax(0, 1fr); gap: 5px; } .sun-read { gap: 10px; } .sun-clock svg { height: 24px; } .sun-phase { font-size: 15px; } }
+@media (min-width: 541px) and (max-width: 820px) and (max-height: 480px) { .sun-dock { width: clamp(180px, 27vw, 216px); } .sun-read { justify-content: space-between; } .sun-phase { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; } }   /* the clock says it too */

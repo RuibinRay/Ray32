@@ -503,7 +503,6 @@ start(async () => {
   const lo = params.get('q') === 'low' || (params.get('q') !== 'high' && !CAP && (/Intel|UHD|Iris|Mali|Adreno|PowerVR|SwiftShader|Basic Render/i.test(chip) || matchMedia('(pointer: coarse)').matches));
   const H = { uHaze: 1.25 }, SEA = lo ? 128 : 256, L = [286, 37.3, 6.1];
 
-  if (!CAP) Object.assign(stage.canvas.style, { opacity: 0, transition: 'opacity 1.1s' });
   const sized = (f) => f(lo).replaceAll('SEA)', SEA.toFixed(1) + ')').replaceAll('* SEA,', '* ' + SEA.toFixed(1) + ',');
   const pr = await brew(gl, { lutT: LUT_T, lutM: LUT_M, noise: NOISE3, glyph: GLYPH, survey: SURVEY, face: FACE, waves: WAVES, fft: FFT, crest: CREST, sky: SKY, vista: VISTA(lo), pano: PANO(lo), geo: sized(GEO), air: sized(SKYPASS), sea: sized(SEAPASS), stone: sized(STONE), glass: sized(GLASS), mend: sized(MEND), down: DOWN, up: UP, cut: CUT, smear: SMEAR, grade: GRADE, edges: EDGES });
 
@@ -551,7 +550,7 @@ start(async () => {
   const skyT = target(gl, 256, 128), pan = target(gl, lo ? 256 : 512, 128, { mip: true });
   for (const t of [skyT, pan]) { gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); }
   const pSky = pr.sky, pVista = pr.vista, pPano = pr.pano, pDown = pr.down, pUp = pr.up, pCut = pr.cut, pSmear = pr.smear, pGrade = pr.grade, pEdges = pr.edges;
-  let T = null; const tiny = target(gl, 24, 15, { format: 'rgba8' });
+  let T = null; const SX = 48, SY = 30, tiny = target(gl, SX, SY, { format: 'rgba8' });
   const build = () => {
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; if (T && T.w === w && T.h === h) return; if (T) for (const t of T.all) t.free();
     const all = [], mk = (d, o) => { const t = target(gl, Math.max(2, Math.round(w / d)), Math.max(2, Math.round(h / d)), o); all.push(t); return t; };
@@ -583,13 +582,15 @@ const measure = () => { zones.fill(0); if (clean) return; [document.querySelecto
   { const c = document.createElement('canvas'); c.width = 288; c.height = 1; const g = c.getContext('2d'), im = g.createImageData(288, 1); for (let x = 0; x < 288; x++) { const a = angleAt(x / 12), e = spot(a).el, k = exposure(e) * 1.5, off = Math.cos(a * DEG) < 0 ? 1 : 0; for (let i = 0; i < 3; i++) { const v = table(Array.from({ length: rows }, (_, y) => look[(y * cols + off) * 4 + i]), e) * k; im.data[x * 4 + i] = 255 * toSRGB(1 - Math.exp(-v * 1.1)); } im.data[x * 4 + 3] = 255; } g.putImageData(im, 0, 0); slide.style.setProperty('--day', `url(${c.toDataURL()})`); }
 
   stage.auto = () => ({ x: stage.w * 0.5, y: stage.h * 0.4, down: false });
-  const ink = { light: true, top: true }, pbo = gl.createBuffer(), px = new Uint8Array(24 * 15 * 4); let wait = null;
+  const ink = [true, true, true, true] /* are the letters light: title, next room, clock, menu */, pbo = gl.createBuffer(), px = new Uint8Array(SX * SY * 4); let wait = null, asked = 0;
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.length, gl.STREAM_COPY); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  const topBar = document.querySelector('.top');
+  const topBar = document.querySelector('.top'), nextOne = document.querySelector('.next');
   const judge = () => {
-    const L1 = (v) => (v /= 255, v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), mean = (x0, x1, y0, y1) => { let s = 0, n = 0; for (let y = Math.floor(y0 * 15); y <= Math.min(14, y1 * 15); y++) for (let x = Math.floor(x0 * 24); x <= Math.min(23, x1 * 24); x++) { const i = (y * 24 + x) * 4; s += L1(px[i]) * 0.2126 + L1(px[i + 1]) * 0.7152 + L1(px[i + 2]) * 0.0722; n++; } return s / n; };
-    const foot = mean(0, wide > 1 ? 0.34 : 0.9, 0.03, 0.24), head = mean(0, 0.999, 0.93, 0.999); ink.light = foot < (ink.light ? 0.22 : 0.16); ink.top = head < (ink.top ? 0.25 : 0.18); window.__ink = [foot, head];
-    document.body.dataset.ink = ink.light ? 'light' : 'dark'; document.body.style.setProperty('--bg', ink.light ? '#0d1c2b' : '#e8eff4'); topBar.style.setProperty('--ink', ink.top ? '#fff' : '#101114'); ui.style.setProperty('--top-ink', ink.top ? '#fff' : '#101114');
+    const L1 = (v) => (v /= 255, v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), range = (x0, x1, y0, y1) => { const l = []; for (let y = Math.floor(y0 * SY); y <= Math.min(SY - 1, y1 * SY); y++) for (let x = Math.floor(x0 * SX); x <= Math.min(SX - 1, x1 * SX); x++) { const i = (y * SX + x) * 4; l.push(L1(px[i]) * 0.2126 + L1(px[i + 1]) * 0.7152 + L1(px[i + 2]) * 0.0722); } l.sort((a, b) => a - b); return [l[Math.floor(l.length * 0.1)], l[Math.floor(l.length * 0.9)]]; };
+    /* Light letters are at their weakest over the brightest spot, 1.05 / (hi + .05), dark ones over the darkest, (lo + .05) / .0556. Both are the same when the product below is .0584:
+       an average would let a few white clouds put black letters on a dark sky. Who has the better colour already keeps it a little longer */
+    const seen = ink.map((was, i) => { const [x, y, hw, hh] = zones.subarray(i * 4, i * 4 + 4); if (!hw) return 0; const [lo, hi] = range(Math.max(0, x - hw), Math.min(0.999, x + hw), Math.max(0, y - hh), Math.min(0.999, y + hh)), v = (lo + 0.05) * (hi + 0.05); ink[i] = v < 0.0584 * (asked < 3 ? 1 : was ? 1.25 : 0.8); return v; }), pen = (l) => (l ? '#fff' : '#101114'); window.__ink = seen; asked++;
+    document.body.dataset.ink = ink[0] ? 'light' : 'dark'; document.body.style.setProperty('--bg', ink[0] ? '#0d1c2b' : '#e8eff4'); nextOne?.style.setProperty('--ink', pen(ink[1])); ui.style.setProperty('--ink', pen(ink[2])); topBar.style.setProperty('--ink', pen(ink[3]));
   };
 
   const cam = { x: 0, y: 0 }; let surfBed, windBed, wash = 0, wet = 0, cloudT = 0;
@@ -633,9 +634,11 @@ const measure = () => { zones.fill(0); if (clean) return; [document.querySelecto
     pass(gl, pGrade, { uA: T.hdr, uB: T.up[0], uC: T.shaft, uRes: [T.w, T.h], uBloom: 0.13, uShaft: day1 ? 0.3 * smooth(22, 3, e) : 0.12, uT: t, uZone: zones, uCast: cast }, T.ldr);
     pass(gl, pEdges, { uA: T.ldr, uRes: [T.w, T.h], uT: t });
 
-    /* is the ink still readable */
-    if (!wait && (t > inkAt)) { inkAt = t + 0.12; pass(gl, pGrade, { uA: T.up[4], uB: T.up[4], uC: T.shaft, uRes: [24, 15], uBloom: 0, uShaft: 0, uZone: zones, uCast: cast }, tiny); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.readPixels(0, 0, 24, 15, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); wait = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
-    else if (wait) { const s = gl.clientWaitSync(wait, 0, 0); if (s === gl.ALREADY_SIGNALED || s === gl.CONDITION_SATISFIED) { gl.deleteSync(wait); wait = null; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); judge(); } }
+    /* is the ink still readable? A thousand and a half points of the finished picture say so. A blurred copy would not do: a few glaring clouds make it twice as bright as what the letters stand on */
+    if (!wait && (t > inkAt)) {
+      inkAt = t + 0.12; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ldr.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, tiny.fb); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, SX, SY, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, tiny.fb);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.readPixels(0, 0, SX, SY, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); wait = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    } else if (wait) { const s = gl.clientWaitSync(wait, 0, 0); if (s === gl.ALREADY_SIGNALED || s === gl.CONDITION_SATISFIED) { gl.deleteSync(wait); wait = null; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); judge(); } }
 
     /* the clock */
     const mins = Math.floor(hour * 60 + 1e-6) % 1440, text = String(Math.floor(mins / 60)).padStart(2, '0') + String(mins % 60).padStart(2, '0');
@@ -644,6 +647,6 @@ const measure = () => { zones.fill(0); if (clean) return; [document.querySelecto
 
     if (sound.on) { surfBed ||= sound.bed({ type: 'lowpass', f: 420, q: 0.3 }); windBed ||= sound.bed({ f: 900, q: 0.5 }); wash += dt * slow; surfBed.level(0.055 + 0.04 * Math.sin(wash * 0.62) * Math.sin(wash * 0.23 + 1)); surfBed.freq(360 + 200 * Math.sin(wash * 0.62)); windBed.level(0.006 + 0.006 * (0.5 + 0.5 * Math.sin(wash * 0.17))); }
   };
-  stage.run(frame); window.__ready = true; stage.canvas.style.opacity = 1;
+  stage.run(frame); window.__ready = true;
   window.__room = { set: (h) => { hour = mod(h, 24); goal = null; used = stage.t + 1e6; }, get: () => ({ hour, sun, el: spot(angleAt(hour)).el, ink: window.__ink, lo, chip }), ready: performance.now() };
 });

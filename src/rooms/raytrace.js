@@ -4,6 +4,7 @@
  */
 import { Stage, CAP, params, warming } from '../engine/stage.js';
 import { room, start, el } from '../engine/frame.js';
+import { saveFile } from '../engine/save.js';
 import { context, Program, pass, texture } from '../engine/gl.js';
 import { clamp, damp, lerp, smooth, inv, toSRGB, hexLinear } from '../engine/math.js';
 import { D, FOV, PARTS, HEAD, TILT, View, path, explode, arrive, head, at3 } from './raytrace/lamp.js';
@@ -105,7 +106,7 @@ start(async () => {
 
   /* ---------------------------------------------------------------- the last stage: controls */
   const look = { shade: 0, base: 0, stem: 0, shadeF: 1, baseF: 1, k: 2700, room: 0, tilt: TILT, roll: 0 };
-  const coarse = matchMedia('(pointer:coarse)').matches, narrow = matchMedia('(max-width:720px), (max-height:520px)'); narrow.addEventListener('change', () => options()); let tab = 'shade'; const count = el('span', { className: 'rt-count' }, '0 samples'), tabs = {}, opts = el('div', { className: 'rt-opts' });
+  const coarse = matchMedia('(pointer:coarse)').matches, narrow = matchMedia('(max-width:720px), (max-height:520px), (min-width:1000px) and (max-width:1219px) and (min-aspect-ratio:19/20)'); narrow.addEventListener('change', () => options()); let tab = 'shade'; const count = el('span', { className: 'rt-count' }, '0 samples'), tabs = {}, opts = el('div', { className: 'rt-opts' });
   const save = el('button', { type: 'button', className: 'btn quiet', onclick: () => { wantSave = true; } }, el('span', {}, 'Save'), el('span', { className: 'more' }, 'picture'));
   const tabRow = el('div', { className: 'rt-tabs', role: 'group', ariaLabel: 'What to change' }, ...[['shade', 'Shade'], ['stem', 'Stem'], ['base', 'Base'], ['light', 'Light']].map(([k, n]) => (tabs[k] = el('button', { type: 'button', className: 'chip', onclick: () => { tab = k; options(); } }, n))));
   const dock = el('div', { className: 'rt-dock' }, el('div', { className: 'rt-row' }, tabRow, el('div', { className: 'rt-out' }, count, save)), opts); ui.append(dock);
@@ -122,25 +123,31 @@ start(async () => {
   }
 
   /* ---------------------------------------------------------------- where the picture sits */
-  let kind = 'land', box = { x: 0, y: 0, w: 1, h: 1 }, W = 1, H = 1, PR = 1, K = 1, drawn = '', tagsW = 0; const films = {}, at = [{}, {}, {}];
+  let kind = 'land', box = { x: 0, y: 0, w: 1, h: 1 }, W = 1, H = 1, PR = 1, K = 1, drawn = '', tagsW = 0, ends = [1e9, 1e9]; const films = {}, at = [{}, {}, {}];
+  const SMALL = () => clamp(W * .0235, 13.5, 15);   // the words on a phone held sideways
   const placed = () => {
     kind = W / H < .95 ? 'port' : 'land';
-    if (kind === 'land') { const h = Math.min(H, W / 1.24); box = { w: h * 1.6, h, x: (W - h * 1.6) / 2, y: (H - h) / 2 }; }
-    else { const top = Math.min(92, H * .109), h = Math.min(W / .6, H * .9), w = h * .6; box = { w, h, x: (W - w) / 2, y: top + Math.max(0, (H - 200 - top - h) / 2) }; }
+    if (kind === 'land') { const h = Math.min(H, W / 1.24); box = { w: h * 1.6, h, x: (W - h * 1.6) / 2, y: (H - h) / 2 };
+      if (H < 520 && !CAP) { const l = (e) => e?.getBoundingClientRect().left || 1e9; ends = [l(rail.querySelector('span')) - 12, l(document.querySelector('.next')) - 14]; const wide = (i) => (at[i].w || 340) * SMALL() / (at[i].size || 34); box.x -= clamp(box.x + Math.max(box.w * .545 + 20 + wide(1) - ends[1], box.w * .567 + 14 + wide(2) - ends[0]), 0, 60); }   /* a phone held sideways: the lamp steps aside until the words beside it end before the rail and before the next link */
+    }
+    else if (W <= 720 && !CAP) { /* a phone: the lamp in pieces is the tallest of all the pictures (from 4.5 % to 83 % of the height), and it has to stand between the rail and the name of the room */
+      const a = 113, b = H - 206, h = Math.min(W / .6, (b - a) / .785), w = h * .6; box = { w, h, x: (W - w) / 2, y: (a + b) / 2 - h * .4375 };
+    } else { const top = Math.min(92, H * .109), h = Math.min(W / .6, H * .9), w = h * .6; box = { w, h, x: (W - w) / 2, y: top + Math.max(0, (H - 200 - top - h) / 2) }; }
     K = clamp(box.h / 900, .62, 1.5);
   };
-  st.onResize((w, h, pr) => { W = w; H = h; PR = pr; paper.width = Math.round(w * pr); paper.height = Math.round(h * pr); placed(); track.style.height = `${LAST * Math.max(700, h * 1.02) + h}px`; drawn = ''; tagsW = 0; measure(); getFilm(); });
+  st.onResize((w, h, pr) => { W = w; H = h; PR = pr; words.classList.toggle('low', h <= 720); words.classList.toggle('lower', h <= 620); paper.width = Math.round(w * pr); paper.height = Math.round(h * pr); placed(); track.style.height = `calc(${way()}px + 100vh)`; drawn = ''; tagsW = 0; measure(); getFilm(); });
+  /** How far the page scrolls, whether a phone shows its address bar or not. */
+  function way() { return LAST * Math.max(700, H * 1.02); }
   function getFilm() { if (films[kind]) return films[kind]; const f = (films[kind] = new Film(kind)); f.load(() => { drawn = ''; bar.parentNode.style.setProperty('--got', f.done / 4); }).then(() => { }).catch((e) => console.warn(e.message)); return f; }
 
   /* ---------------------------------------------------------------- scrolling: the page is long, the lamp is heavy */
-  const span = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
   const rest = .15, calmStep = (s) => { const i = Math.min(LAST - 1, Math.floor(s)), t = clamp((s - i - rest) / (1 - 2 * rest)); return i + t * t * (3 - 2 * t); };
   const back = (p) => { const i = Math.min(LAST - 1, Math.floor(p)), g = clamp(p - i); let a = 0, b = 1; for (let k = 0; k < 18; k++) { const m = (a + b) / 2; if (m * m * (3 - 2 * m) < g) a = m; else b = m; } return g <= 0 ? i : g >= 1 ? i + 1 : i + rest + a * (1 - 2 * rest); };
   let user = params.has('p'), goal = +params.get('p') || 0, p = goal, vel = 0, shown = 0, moving = 0, last = -1;
-  const scrollFor = (s) => (s / LAST) * span();
+  const scrollFor = (s) => (s / LAST) * way();
   const take = () => { if (user) return; user = true; goal = p; scrollTo(0, scrollFor(back(p))); };
   addEventListener('wheel', take, { passive: true, capture: true }); addEventListener('touchstart', take, { passive: true, capture: true });
-  addEventListener('scroll', () => { if (user) goal = calmStep((scrollY / span()) * LAST); }, { passive: true });
+  addEventListener('scroll', () => { if (user) goal = calmStep((scrollY / way()) * LAST); }, { passive: true });
   function go(i) { take(); i = clamp(i, 0, LAST); scrollTo(0, scrollFor(i)); goal = i; }
   addEventListener('keydown', (e) => {
     if (e.target.closest?.('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -148,6 +155,7 @@ start(async () => {
     if (d) { e.preventDefault(); take(); go(Math.round(goal) + d); } else if (e.key === 'Home') { e.preventDefault(); go(0); } else if (e.key === 'End') { e.preventDefault(); go(LAST); }
   });
   if (user) requestAnimationFrame(() => scrollTo(0, scrollFor(back(goal))));
+  let before = 0; st.onResize((w, h) => { if (user && before) scrollTo(0, scrollFor(back(goal))); before = h; });   // a turned phone: the same place of the story
   // while nobody scrolls, the page tells the story by itself
   const REEL = CAP ? [[0, 0], [1.45, 0], [2.4, 1], [2.55, 1], [3.1, 2], [3.2, 2], [3.75, 3], [3.85, 3], [4.65, 4], [4.7, 4], [5.55, 5], [5.7, 5], [6.55, 6], [60, 6]]
     : [[0, 0], [3.4, 0], [5.4, 1], [7, 1], [8.6, 2], [9.4, 2], [10.8, 3], [11.6, 3], [13.2, 4], [16.2, 4], [18.6, 5], [21.6, 5], [23.8, 6], [27, 6], [29, 7], [1e9, 7]];
@@ -156,18 +164,27 @@ start(async () => {
   /* ---------------------------------------------------------------- the words, placed */
   function measure() {
     if (!sentence.isConnected) return;
-    const phone = kind === 'port', size = phone ? clamp(W * .066, 22, 46) : clamp(Math.min(W * .046, H * .078), 34, 84); sentence.style.fontSize = size + 'px';
-    const lh = size * 1.16, w = says.map((s) => s.e.offsetWidth), wide = Math.max(...w), x0 = (W - wide) / 2, y0 = H * (phone ? .36 : .40) - lh * 1.5;
+    const phone = kind === 'port', half = W <= 540 && H < 480, size = half ? 20 : phone ? clamp(W * .066, 22, 46) : clamp(Math.min(W * .046, H * .078), 34, 84); sentence.style.fontSize = size + 'px';
+    const lh = size * 1.16, w = says.map((s) => s.e.offsetWidth), wide = Math.max(...w), x0 = (W - wide) / 2, y0 = half ? 114 : H * (phone ? .36 : .40) - lh * 1.5;   // half a phone: right under the rail
     says.forEach((s, i) => { at[i] = { x: x0, y: y0 + i * lh, w: w[i], size, lh }; });
-    tagsW = 1;
+    tagsW = 1; if (kind === 'land' && H < 520) placed();   // where the lamp stands depends on how wide the words are
+    above();
+  }
+  function at_(q) { return document.querySelector(q)?.getBoundingClientRect() || { left: 1e9, right: -1e9, top: 1e9, bottom: -1e9 }; }
+  /** The words beside the lamp end above the name of the room, however low the window is: they move up, and if that is not enough the paragraph goes. */
+  function above() {
+    words.classList.remove('short'); spec.style.top = cast.style.top = ''; if (CAP || (kind === 'port' && W <= 720)) return;   // an upright phone has rules of its own
+    const from = H < 520 ? 46 : 72, end = at_('.label').top - 14; if (spec.offsetHeight > end - from) words.classList.add('short');
+    for (const e of [spec, cast]) { const h = e.offsetHeight; if (e.offsetTop + h > end) e.style.top = Math.max(from, end - h) + 'px'; }
   }
   document.fonts?.ready.then(() => { measure(); drawn = ''; });
   const view = new View(), cam = {}, tmp = [0, 0, 0];
   const NOTE = () => { // where each piece of the sentence goes once there is a drawing to point at
-    const s = kind === 'port' ? clamp(15 / at[0].size, .3, .8) : clamp((14 + 6 * K) / at[0].size, .25, .7), o = [];
-    view.at(0, 0, D.led[2]); o[1] = { x: view.x + (kind === 'port' ? 6 : 168) * K, y: view.y + (kind === 'port' ? 96 : 40) * K, s, ax: view.x + 12 * K, ay: view.y + 4 * K, dx: -8, dy: 8 };
+    const low = kind === 'land' && H < 520 && !CAP, s = kind === 'port' ? clamp(15 / at[0].size, .3, .8) : clamp((low ? SMALL() : 14 + 6 * K) / at[0].size, .25, .7), o = [];
+    view.at(0, 0, D.led[2]); o[1] = { x: view.x + (kind === 'port' ? 6 : 168) * K, y: kind === 'port' ? Math.min(view.y + 96 * K, W <= 720 ? H - 230 : 1e9) : view.y + 40 * K, s, ax: view.x + 12 * K, ay: view.y + 4 * K, dx: -8, dy: 8 };
     const h = at3(HEAD, L.shade_r * .62, 0, .003); view.at(...h); o[2] = { x: view.x + (kind === 'port' ? -60 : 128) * K, y: view.y - (kind === 'port' ? 84 : -8) * K, s, ax: view.x, ay: view.y, dx: kind === 'port' ? 40 : -8, dy: 22, low: kind !== 'port' };
     if (kind === 'port') { o[0] = { x: 16, y: o[1].y, s, none: 1 }; o[1].x = 16 + (at[0].w + at[0].size * .27) * s; return o; }
+    if (low) { o[1].x = Math.min(o[1].x, ends[1] - at[1].w * s); o[2].x = Math.min(o[2].x, ends[0] - at[2].w * s); }
     view.at(L.stem_x, 0, .27); o[0] = { x: view.x - at[0].w * s - 24 * K, y: view.y - 100 * K, s: s, ax: view.x - 8 * K, ay: view.y, dx: 0, dy: 0, none: 1 };
     return o;
   };
@@ -187,18 +204,20 @@ start(async () => {
   const PIN = { shade: (z) => at3(HEAD, L.shade_r * .72, -.05, .003), mirror: () => at3(HEAD, -L.shade_r * .1, -L.mirror_r * .9, -.002), ring: () => [L.stem_x + .012, 0, L.ball_z + .003], ball: () => [L.stem_x - .011, 0, L.ball_z], stem: () => [L.stem_x - .004, 0, .26], lens: () => [.022, 0, ZT - .002], light: () => [.021, 0, Z0 + .014], battery: () => [-.052, -.03, Z0 + .0135], base: () => [L.base_r * .92, 0, Z0 + .014], foot: () => [-L.foot_r * .9, 0, .001] };
   const pins = PARTS.map((q) => PIN[q.id]());
   function label(pv) {
-    const phone = kind === 'port' && W <= 720, up = kind === 'port' && !phone, low = !phone && H < 520, edge = phone ? 14 : 0, gap = phone ? 47 : low ? 25 : up ? 52 : 62 * Math.max(.86, K), mid = view.at(0, 0, .3).x, reach = phone ? 0 : low ? 112 : up ? Math.min(196 * K, mid - 166) : 196 * K;   // low: a phone held sideways, one short column; up: a tablet held upright
-    for (const side of low ? ['all'] : ['l', 'r']) {
-      const list = tags.filter((t) => low || t.e.classList.contains(side));
+    const phone = kind === 'port' && W <= 720, up = kind === 'port' && !phone, low = !phone && H < 520, edge = phone ? 14 : 0, gap = phone ? 47 : low ? 25 : up ? 52 : 62 * Math.max(.86, K), mid = view.at(0, 0, .3).x, reach = phone ? 0 : low ? 104 : up ? Math.min(196 * K, mid - 166) : 196 * K;   // low: a phone held sideways; up: a tablet held upright
+    const name = at_('.label'), next = at_('.next'), menu = at_('.top .tools'), logo = at_('.logo'), wide = low ? 118 : up ? 122 : 218, below = low ? 13 : 38, last = phone ? H - 214 : up ? H - 130 : H - 70;   // wide: the longest line of a name; below: how far a name reaches under its middle
+    for (const side of ['l', 'r']) {
+      const list = tags.filter((t) => t.e.classList.contains(side)), left = side === 'l', to = mid + (left ? (low ? -74 : -reach) - wide : reach + wide);
+      const foot = phone ? last : left ? (to < name.right + 12 ? Math.min(last, name.top - below) : last) : to > next.left - 12 ? Math.min(last, next.top - below) : last, top = phone ? -1e9 : left ? (to < logo.right + 12 ? logo.bottom + 18 : 22) : to > menu.left - 12 ? menu.bottom + 18 : 22, step = phone ? gap : Math.min(gap, (foot - top) / Math.max(1, list.length - 1));   // between the logo or the menu and the words in the lower corners
       for (const t of list) { const q = pins[t.i]; view.at(q[0], q[1], q[2] + t.p.dz * explode(pv, t.i)); t.ax = view.x; t.ay = view.y; t.want = view.y; }
-      list.sort((a, b) => a.want - b.want); let y = low ? 62 - gap : -1e9; for (const t of list) { t.want = Math.max(t.want, y + gap); y = t.want; }
-      const lim = phone ? H - 214 : low ? H - 92 : up ? H - 130 : H - 70; let over = list.length ? list[list.length - 1].want - lim : 0; if (over > 0) for (let i = list.length - 1; i >= 0 && over > 0; i--) { list[i].want = Math.min(list[i].want, lim - (list.length - 1 - i) * gap); }
+      list.sort((a, b) => a.want - b.want); let y = top - step; for (const t of list) { t.want = Math.max(t.want, y + step); y = t.want; }
+      const lim = foot; let over = list.length ? list[list.length - 1].want - lim : 0; if (over > 0) for (let i = list.length - 1; i >= 0 && over > 0; i--) { list[i].want = Math.min(list[i].want, lim - (list.length - 1 - i) * step); }
     }
     for (const t of tags) {
       const s = clamp((p - 3.52 - t.i * .035) / .16) * (1 - clamp((p - 4.60 - (tags.length - t.i) * .006) / .06)), a = arrive(p, t.i);
       if (s !== t.on) { t.e.style.opacity = s; t.e.style.visibility = s > 0 ? 'visible' : 'hidden'; t.on = s; }
       t.e.style.setProperty('--f', a.toFixed(2)); if (s <= 0) continue;
-      const l = !low && t.e.classList.contains('l'), x = phone ? (l ? edge : W - edge) : mid + (l ? -reach : reach); t.e.style.transform = `translate(${x.toFixed(1)}px,${t.want.toFixed(1)}px)`;
+      const l = t.e.classList.contains('l'), x = phone ? (l ? edge : W - edge) : mid + (l ? (low ? -74 : -reach) : reach); t.e.style.transform = `translate(${x.toFixed(1)}px,${t.want.toFixed(1)}px)`;
       // leader: along from the name, then to the part
       const x0 = phone ? (l ? edge + (t.w ||= t.e.firstChild.offsetWidth) + 5 : W - edge - (t.w ||= t.e.firstChild.offsetWidth) - 5) : x + (l ? 12 : -12), x1 = phone ? x0 + (l ? 5 : -5) : x + (l ? 40 : -40) * K, yy = t.want, len = clamp(s * 1.6), dx = t.ax - x1, dy = t.ay - yy;
       ctx.globalAlpha = Math.min(1, s * 1.4) * .75; ctx.strokeStyle = '#2a2826'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.lineTo(x1 + dx * len, yy + dy * len); ctx.stroke();
@@ -281,13 +300,13 @@ start(async () => {
     const cover = W > box.w + 1 ? .16 : 0, coverY = H > box.h + 1 ? .10 : 0, rise = p < 3 ? lerp(-.05, 1.08, smooth(2.12, 2.92, p)) : 2;
     const lz = p < 6 ? litAt(pv) : 1, lv = live > 0 && ready ? tview : v; lv.at(0, 0, ZT - .002); const gx = lv.x * PR, gy = (H - lv.y) * PR, glow = .85 * lz * (p > 6.5 ? 1 : 1);
     pass(gl, film, { tA: filmTex || dummy, tB: hiTex || dummy, tT: ready && tracer.pp ? tracer.tex : dummy, box: [box.x * PR, (H - box.y - box.h) * PR, box.w * PR, box.h * PR], flat_: flat3, glow: [glow, glow * .62, glow * .3], lens: [gx, gy, box.h * .16 * PR, 0], fade: [Math.max(.0011, cover), Math.max(.0011, coverY)], rise, mixB: hiMix * hiMix * (3 - 2 * hiMix), split: ready ? live : 0, seam: ready ? Math.sin(clamp(live) * Math.PI) ** .5 * .8 : 0, have: b >= 0 || filmI >= 0 ? (p > 2.02 ? 1 : 0) : 0, res: [st.canvas.width, st.canvas.height] });
-    if (wantSave) { wantSave = false; st.canvas.toBlob((bl) => { const a = el('a', { href: URL.createObjectURL(bl), download: 'albedo.png' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }); }
+    if (wantSave) { wantSave = false; st.canvas.toBlob((bl) => saveFile(bl, 'albedo.png')); }
 
     /* the paper: only when something on it changed */
     const key = p < 4.75 ? `${p.toFixed(4)},${b},${W},${H},${p < .5 ? typed + ',' + (Math.floor(t * 1.7) % 2) : ''},${tagsW}` : 'none';
     if (key !== drawn) {
       drawn = key; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, paper.width, paper.height); ctx.setTransform(PR, 0, 0, PR, 0, 0);
-      if (p < 1.75) pencil(ctx, v, p, K, 1 - smooth(1.18, 1.72, p), kind === 'port' ? .082 : 0);
+      if (p < 1.75) pencil(ctx, v, p, K, 1 - smooth(1.18, 1.72, p), kind === 'port' ? .082 : 0, kind === 'port' && box.h < 390);
       if (p > 1.1 && p < 3) wire(ctx, v, lerp(-.02, TOP + .02, smooth(2.12, 2.92, p)) - .03, lerp(-.01, TOP + .03, smooth(1.15, 1.9, p)), 1, K);
       if (p > 3.5) label(pv); else if (seen !== 0) for (const g of tags) if (g.on !== 0) { g.on = 0; g.e.style.opacity = 0; g.e.style.visibility = 'hidden'; }
     }
@@ -302,7 +321,7 @@ start(async () => {
     const tip = own ? (coarse ? 'Drag to walk round it.' : 'Drag it round. Drag the head to aim.') : p > 6.4 && !ready ? (tracer?.bad ? 'This browser could not start the live lamp.' : 'Getting your graphics card ready.') : p > 6.9 ? '' : 'Scroll to build it.'; if (tip !== told) { told = tip; hint(tip); }
     if (own && t - shown > .12) { shown = t; count.textContent = `${Math.min(tracer.n, 3000).toLocaleString('en')} samples`; }
     const s = Math.round(p); if (s !== last) { last = s; stops.forEach((e, j) => { if (j === s) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current'); }); }
-    bar.style.transform = `scaleY(${(p / LAST).toFixed(4)})`; rail.style.setProperty('--at', (p / LAST).toFixed(4));
+    const way1 = Math.max(.004, p / LAST).toFixed(4); bar.style.transform = `scaleY(${way1})`; rail.style.setProperty('--at', way1);      // never quite nothing: a line that is drawn for the first time in the middle of the way holds Chrome up
 
     /* sound */
     scratch.level(p > .16 && p < 1 && Math.abs(vel) > .05 ? .035 * clamp(Math.abs(vel)) : 0);

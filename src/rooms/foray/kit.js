@@ -5,11 +5,22 @@
  */
 import { THREE } from '../../engine/three.js';
 import { CAP } from '../../engine/stage.js';
+import { unpack as inflate } from '../../engine/older.js';
+import { rng } from '../../engine/math.js';
 import { noise2, noise3 } from './noise.js';
+import { SUMS } from './sums.js';
 
-/** Between two steps of building a place: lets the page draw its picture first. ms: how long one stretch of work may be. */
-export const pace = { ms: 9 }; let stretch = 0;
-export const rest = async () => { if (CAP || performance.now() - stretch < pace.ms) return; await new Promise((q) => requestAnimationFrame(() => setTimeout(q))); stretch = performance.now(); };
+/** Between two steps of building a place: lets the page draw its picture first. ms: how long one stretch of work may be.
+ *  Several places are in work at once. They stand in one line, and the one that comes next on the flight gets the next stretch.
+ *  A job of low rank waits for pictures and touches and takes the time that is left over; one stretch per picture is certain. */
+export const pace = { ms: 6 }; let stretch = 0, called = false, who = 0; const waiting = [], join = (row, n, q) => { let i = row.length; while (i && row[i - 1][0] > n) i--; row.splice(i, 0, [n, q]); };
+const call = () => { if (called || !waiting.length) return; called = true; let on = true; const next = () => { if (!on) return; on = called = false; stretch = performance.now(); waiting.shift()[1](); call(); }; globalThis.scheduler?.postTask?.(next, { priority: 'background' }); requestAnimationFrame(() => setTimeout(next)); };
+/** The pauses of one place. n: its number on the way. */
+export const turns = (n) => async () => { who = n; if (CAP || performance.now() - stretch < pace.ms) return; await new Promise((q) => { join(waiting, n, q); call(); }); who = n; };
+/** From here on the tools work for this place, until another one takes its turn. */
+export const forPlace = (n) => { who = n; };
+/** The pauses of the tools that all places share: they count for the place that is at work. */
+export const rest = () => turns(who)();
 
 export const V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = (x = 0, y = 0, z = 0, w = 0) => new THREE.Vector4(x, y, z, w);
 export const u = (value) => ({ value });
@@ -25,6 +36,8 @@ export const HEAD = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 #define sat(x) clamp(x, 0., 1.)
 #define PI 3.14159265
+/* How often a loop runs. uPx is always more than zero, but the compiler cannot know that: so it keeps the loop, where it would write out every round of it. A long one is ready ten times as fast */
+#define LOOP(n) (n) + int(min(uPx, 0.))
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix, uVP;
 uniform float uT, uS, uPx, uUnit, uRayI, uCalm; uniform vec2 uRes; uniform vec3 uEye, uFwd, uRayA, uRayB; uniform vec4 uLens;
 uniform sampler2D uN2, uStir; uniform sampler3D uN3;
@@ -79,7 +92,13 @@ export class Pass {
   constructor(name, fs, uniforms = {}, more = {}) { this.m = mat(name, FULL, 'in vec2 v;\n' + fs, { uniforms, depthTest: false, depthWrite: false, ...more }); this.mesh = new THREE.Mesh(tri, this.m); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh); this.scene.matrixWorldAutoUpdate = false; this.u = this.m.uniforms; }
   to(r, target, layer = 0) { r.setRenderTarget(target, layer); r.render(this.scene, flat); }
   /** Compiles the shader for one kind of target without holding the page up. */
-  cook(r, target) { r.setRenderTarget(target); const done = r.compileAsync(this.scene, flat); r.setRenderTarget(null); return done; }
+  cook(r, target, ready = () => {}) { r.setRenderTarget(target); const done = r.compileAsync(this.scene, flat).then(() => { ready(); return ripe(); }); r.setRenderTarget(null); return done; }
+  /** The same drawing in strips, so that no picture has to wait for all of it. n: the place it is for. set: puts the values in, if others use this pass as well. */
+  async slowly(r, target, high = 256, n = who, set = () => {}) {
+    const h = target.height, t = target.texture, finer = t.generateMipmaps; if (CAP || !oven.seats || h <= high) { await strip(n); set(); this.to(r, target); r.setRenderTarget(null); return; }
+    for (let y = 0; y < h; y += high) { await strip(n); set(); target.scissorTest = true; target.scissor.set(0, y, target.width, high); t.generateMipmaps = finer && y + high >= h; this.to(r, target); r.setRenderTarget(null); }
+    target.scissorTest = false;
+  }
 }
 export const target = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, ...o });
 /** A mesh that is always drawn when its place is on. */
@@ -89,14 +108,25 @@ export const SKYV = 'in vec3 position; out vec3 vDir; uniform mat4 uInv; void ma
 export const uInv = u(new THREE.Matrix4());
 export function sky(name, fs, uniforms = {}, order = -100, blend) { const q = mesh(tri, mat(name, SKYV, 'in vec3 vDir;\n' + fs, { uniforms: { uInv, ...uniforms }, blend, depthWrite: false, depthFunc: THREE.LessEqualDepth }), order); return q; }
 
+/* ---------------------------------------------------------------- the second thread */
+let far = null, sent = 0; const due = new Map(), here = ([name, args, done]) => SUMS[name](...args, turns({ ground: 3, cube: 5, seabed: 6 }[name] || 7)).then(done);
+/** Has one of the sums in sums.js worked out by the second thread. If there is none, or it breaks, it is done here, in pauses. */
+export const aside = (name, ...args) => new Promise((done) => {
+  const job = [name, args, done]; if (far === false) { here(job); return; }
+  try {
+    if (!far) { far = new Worker('../js/rooms/foray/thread.js' + (typeof __THREAD__ === 'string' ? __THREAD__ : '')); far.onmessage = ({ data: [n, r] }) => { due.get(n)[2](r); due.delete(n); if (!due.size) { far.terminate(); far = null; } }; far.onerror = (e) => { e.preventDefault(); far.terminate(); far = false; for (const j of due.values()) here(j); due.clear(); }; }
+    due.set(++sent, job); far.postMessage([sent, name, args]);
+  } catch { far = false; due.delete(sent); here(job); }
+});
+
 /* ---------------------------------------------------------------- textures */
 export async function noises() { await noiseFlat(); await noiseCube(); }
 export async function noiseFlat() {
   const a = new THREE.DataTexture(await noise2(512, rest), 512, 512, THREE.RGBAFormat, THREE.HalfFloatType); a.wrapS = a.wrapT = THREE.RepeatWrapping; a.minFilter = THREE.LinearMipmapLinearFilter; a.magFilter = THREE.LinearFilter; a.generateMipmaps = true; a.anisotropy = 8; a.needsUpdate = true; G.uN2.value = a;
 }
 /** The cube of cloud is only needed from the forest on. */
-export async function noiseCube() {
-  const N = 48, b = new THREE.Data3DTexture(await noise3(N, rest), N, N, N); b.format = THREE.RGBAFormat; b.type = THREE.UnsignedByteType; b.wrapS = b.wrapT = b.wrapR = THREE.RepeatWrapping; b.minFilter = b.magFilter = THREE.LinearFilter; b.needsUpdate = true; G.uN3.value = b;
+export async function noiseCube(cube = noise3(48, rest)) {
+  const N = 48, b = new THREE.Data3DTexture(await cube, N, N, N); b.format = THREE.RGBAFormat; b.type = THREE.UnsignedByteType; b.wrapS = b.wrapT = b.wrapR = THREE.RepeatWrapping; b.minFilter = b.magFilter = THREE.LinearFilter; b.needsUpdate = true; G.uN3.value = b;
 }
 /** Reads one packed file: light maps as pictures, heights as 16 bit numbers. Written by tools/foray-bake.mjs. */
 export async function unpack(url) {
@@ -104,11 +134,51 @@ export async function unpack(url) {
   await Promise.all(list.map(async (m) => {
     const blob = new Blob([new Uint8Array(buf, at, m.bytes)], { type: m.type }); at += m.bytes;
     if (m.type === 'image/webp') { const t = new THREE.Texture(await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; out[m.name] = { ...m, tex: t }; return; }
-    const raw = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), k = raw.length / m.size, w = m.w, v = m.size === 2 ? new Uint16Array(k) : new Uint8Array(k), mask = m.size === 2 ? 65535 : 255;
+    const raw = await inflate(blob, 'deflate-raw'), k = raw.length / m.size, w = m.w, v = m.size === 2 ? new Uint16Array(k) : new Uint8Array(k), mask = m.size === 2 ? 65535 : 255;
     for (let i = 0; i < k; i++) { const d = m.size === 2 ? raw[i] | raw[i + k] << 8 : raw[i], x = i % w, l = x ? v[i - 1] : 0, u = i >= w ? v[i - w] : 0, c = x && i >= w ? v[i - w - 1] : 0; v[i] = (l + u - c + d) & mask; }
     out[m.name] = { ...m, data: v };
   }));
   return out;
+}
+
+/* ---------------------------------------------------------------- surfaces from close by */
+/* Noise that comes round again after n cells, for drawings that are laid side by side without a seam. p: 0 to 1 is one drawing */
+const ROUND = `
+uniform sampler2D uLat;
+vec4 rl(vec2 i, vec2 n, ivec2 k){ return texelFetch(uLat, (ivec2(mod(i, n)) + k) & 255, 0); }
+vec2 rh(vec2 i, vec2 n, float s){ return rl(i, n, ivec2(vec2(37., 91.) * s)).zw; }
+float rn(vec2 p, vec2 n, float s){ p *= n; vec2 i = floor(p), f = p - i, w = f * f * f * (f * (f * 6. - 15.) + 10.); ivec2 k = ivec2(vec2(37., 91.) * s);
+  #define RG(o) dot(rl(i + o, n, k).xy, f - o)
+  return mix(mix(RG(vec2(0, 0)), RG(vec2(1, 0)), w.x), mix(RG(vec2(0, 1)), RG(vec2(1, 1)), w.x), w.y); }
+float rf(vec2 p, vec2 n, int o, float s){ float a = .5, t = 0.; for (int i = 0; i < LOOP(o); i++) { t += a * rn(p, n, s + float(i)); n *= 2.; a *= .5; } return t; }
+/* scattered points: x how far to the nearest one, y to the second nearest, zw two numbers that belong to it */
+vec4 rc(vec2 p, vec2 n, float s){ p *= n; vec2 i = floor(p), f = p - i, id = vec2(0.); float a = 9., b = 9.; ivec2 k = ivec2(vec2(37., 91.) * s); for (int y = -1; y < LOOP(2); y++) for (int x = -1; x < LOOP(2); x++) { vec2 q = vec2(x, y), d = q + rl(i + q, n, k).zw - f; float l = dot(d, d); if (l < a) { b = a; a = l; id = i + q; } else if (l < b) b = l; } return vec4(sqrt(a), sqrt(b), rl(id, n, k + 77).zw); }
+`;
+/* The chance for these drawings comes from a table: 256 by 256 spots, each with a direction (xy) and two numbers (zw). Worked out in the shader it would keep the driver busy three times as long */
+let table = null; const lattice = () => { if (table) return table; const R = rng(11), d = new Float32Array(256 * 256 * 4); for (let i = 0; i < d.length; i += 4) { const a = R() * Math.PI * 2; d[i] = Math.cos(a); d[i + 1] = Math.sin(a); d[i + 2] = R(); d[i + 3] = R(); } table = new THREE.DataTexture(d, 256, 256, THREE.RGBAFormat, THREE.FloatType); table.needsUpdate = true; return table; };
+/** Stands in for a skin that is not ready yet: flat, neither light nor dark. */
+export const PLAIN = new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1); PLAIN.needsUpdate = true;
+/** How many skins and shaders may be in the works at the same time. Before the first picture (seats: 0) only those of the first places are, all at once. Then a few, the nearest place first.
+ *  next: the place that opens next. hurry: the visitor is waiting for it, so everything it needs goes at once. */
+export const oven = { seats: CAP ? 99 : 0, next: 2, hurry: true, go: () => seat() };
+/** The driver works on a shader for a moment longer than it says. Whoever draws with it at once holds the picture up, by as much as a tenth of a second. So everything that is made behind the picture is left alone first. */
+export const ripe = async () => { if (CAP || !oven.seats) return; for (let i = 0; i < 8 && (i < 2 || !oven.hurry); i++) await new Promise((q) => setTimeout(q, 50)); };
+/** What is drawn behind the picture stands in line as well: two strips per picture, more if somebody is waiting. */
+const strips = []; let drawing = false; const strip = (n) => (CAP || !oven.seats ? null : new Promise((q) => { join(strips, n, q); if (drawing) return; drawing = true; const go = () => { strips.splice(0, oven.hurry ? 6 : 2).forEach((f) => f[1]()); if (strips.length) requestAnimationFrame(go); else drawing = false; }; requestAnimationFrame(go); }));
+let taken = 0; const line = [], seat = () => { while (line.length && (taken < oven.seats || (oven.hurry && line[0][0] <= oven.next))) { taken++; line.shift()[1](); } };
+let carve = null;
+/**
+ * The skin of a material, drawn once by the graphics card when its place is built: a square that repeats, with finer
+ * versions for every distance, so that grain stays calm far away and costs one look per pixel.
+ * rule: GLSL with a function vec4 skin(vec2 p), p from 0 to 1 and without a seam (use rn, rf, rc). x: height, y z w: free numbers.
+ * Comes back as a texture: xy slope (0.5 is flat; steep: how much slope is full), z hollow (0) to bulge (1), w the first free number.
+ * keep: also returns the drawing itself (height and the three free numbers).
+ */
+export async function relief(r, name, rule, { size = 1024, steep = .1, hollow = 4, deep = 4, keep = false } = {}) {
+  const n = who; await new Promise((q) => { join(line, n, q); seat(); });
+  const how = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 }, a = target(size, size, how), b = target(size, size, { ...how, type: THREE.UnsignedByteType });
+  const draw = new Pass(name + ' skin', `${ROUND}${rule}\nvoid main(){ o = skin(v); }`, { uLat: u(lattice()) }); carve ||= new Pass('relief', `uniform sampler2D t; uniform vec4 k; void main(){ float e = 1. / k.x; vec4 c = textureLod(t, v, 0.); float x = textureLod(t, v + vec2(e, 0.), 0.).x - textureLod(t, v - vec2(e, 0.), 0.).x, y = textureLod(t, v + vec2(0., e), 0.).x - textureLod(t, v - vec2(0., e), 0.).x; float m = .5 * textureLod(t, v, k.z).x + .5 * textureLod(t, v, k.z + 1.5).x; o = vec4(vec2(x, y) * .5 * k.x * k.y * .5 + .5, .5 + (c.x - m) * k.w, c.y); }`, { t: u(null), k: u(V4()) });
+  await Promise.all([draw.cook(r, a, () => { taken--; seat(); }), carve.cook(r, b)]); await draw.slowly(r, a, 256, n); await carve.slowly(r, b, 512, n, () => { carve.u.t.value = a.texture; carve.u.k.value.set(size, steep, hollow, deep); }); draw.m.dispose(); if (keep) return [b.texture, a.texture]; a.dispose(); return b.texture;
 }
 
 /* ---------------------------------------------------------------- the stir field */
@@ -178,10 +248,16 @@ export class Shape {
   }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.n), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.t), 2)); g.setAttribute('tag', new THREE.BufferAttribute(new Float32Array(this.k), 1)); g.setIndex(new THREE.BufferAttribute(this.p.length / 3 > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1)); return g; }
 }
+let card = null; /** which graphics card the drawings go to */ export const using = (r) => { card = r; };
 /** Draw something on a 2D canvas and use it as a texture. */
 export function drawn(w, h, paint, { srgb = false, repeat = false } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const done = paint(c.getContext('2d', { willReadFrequently: true }), w, h);   // drawn by the processor, in our own pauses: the graphics card would stop the picture for it
-  const wrap = (b) => { const t = b ? new THREE.Texture(b) : new THREE.CanvasTexture(c); if (b) { t.flipY = false; t.needsUpdate = true; } t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-  /* large drawings take pauses, then this is a promise. They go to the graphics card the right way up already, which saves a tenth of a second in one piece */
-  return done?.then ? done.then(() => createImageBitmap(c, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(wrap) : wrap();
+  const wrap = (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  if (!done?.then) return wrap(new THREE.CanvasTexture(c));
+  /* large drawings take pauses, then this is a promise. They go to the graphics card strip by strip and the right way up already: in one piece they would stop the picture for a tenth of a second */
+  const rest = turns(who); return done.then(async () => {
+    const t = wrap(new THREE.DataTexture(null, w, h)), high = CAP ? h : Math.ceil(2 ** 18 / w), at = new THREE.Vector2(); t.source.dataReady = false; t.needsUpdate = true; card.initTexture(t);
+    for (let y = 0; y < h; y += high) { await rest(); const n = Math.min(high, h - y), b = await createImageBitmap(c, 0, h - y - n, w, n, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), s = new THREE.Texture(b); t.generateMipmaps = y + high >= h; card.copyTextureToTexture(s, t, null, at.set(0, y)); b.close(); }
+    return t;
+  });
 }

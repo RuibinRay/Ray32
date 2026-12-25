@@ -8,7 +8,7 @@
 import { Stage, calm, CAP, params } from '../engine/stage.js';
 import { room, start, el } from '../engine/frame.js';
 import { context, Program, pass, texture, target, loadImage, GLSL } from '../engine/gl.js';
-import { clamp, lerp, rng, smooth, TAU } from '../engine/math.js';
+import { clamp, lerp, rng, smooth, TAU, upright } from '../engine/math.js';
 import { GLYPHS } from '../glyphs.js';
 
 const SIDE = 500, N = SIDE * SIDE;              // 500 x 500 = 250,000 grains, one pixel each in the state textures
@@ -19,24 +19,29 @@ const VIEW = `uniform vec2 win; uniform vec4 cam, land; uniform vec3 lamp;
 vec4 project(vec3 w){ float d = cam.z + w.y * cam.y - w.z * cam.x; return vec4(vec2(w.x, w.y * cam.x + w.z * cam.y) * cam.z / (win * .5), ((d - cam.z * .3) / (cam.z * 1.6) * 2. - 1.) * d, d); }
 vec2 onTable(vec2 s){ float y = s.y * cam.z / (cam.z * cam.x - s.y * cam.y); return vec2(s.x * (cam.z + y * cam.y) / cam.z, y); }
 vec2 inLand(vec2 p){ return (p - land.xy) / land.zw; }`;
-/* where words stand (header, name, next room) most grains stay away and the rest go dark */
-const HUSH = `uniform vec4 quiet[4]; float hush(vec4 s){ vec2 p = (s.xy / s.w * .5 + .5) * win; float k = 0.; for (int i = 0; i < 4; i++) { vec2 d = max(quiet[i].xy - p, p - quiet[i].zw); k = max(k, smoothstep(24., 2., length(max(d, 0.)))); } return k; }`;
+/* Where words stand (header, name, next room) most grains stay away and the rest go dark: 0 there, 1 where the sand is free. Never as a
+   box: sand that is part of the picture ends in an uneven edge, sand far from its place (loose) fades over a long way (wide, in pixels). A thick
+   cloud hides the table however few grains are left, so it is the colour that has to fade, not only the number, and the finished one: in
+   the light before that a glowing cloud stays white for half of the way and then breaks off */
+const HUSH = `uniform vec4 quiet[4]; uniform float wide;
+float free_(vec4 s, float loose, float own){ vec2 p = (s.xy / s.w * .5 + .5) * win; float k = 1., rough = 5. + 4. * sin(p.x * .043 + 1.4 * sin(p.y * .027)) + 3. * sin(p.y * .061 + p.x * .019);
+  for (int i = 0; i < 4; i++) { float w = mix(24., i == 0 ? wide * .5 : wide, loose); k *= smoothstep(0., w, length(max(max(quiet[i].xy - p, p - quiet[i].zw), 0.)) + mix(rough, (own - .5 + .55 * sin(p.x * .019 + 1.7 * sin(p.x * .011 + p.y * .008))) * .2 * w, loose)); } return k; }`;
 const DICE = `vec4 dice(vec2 p){ vec4 q = fract(vec4(p.xyxy) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }`;
-const STATE = `uniform highp sampler2D tA, tB, tC; ivec2 cell(int i){ return ivec2(i % ${SIDE}, i / ${SIDE}); }`;
+const STATE = `uniform EXACT tA; uniform highp sampler2D tB, tC; ivec2 cell(int i){ return ivec2(i % ${SIDE}, i / ${SIDE}); }`;
 
 /* the wind: a flow without sources, so sand is carried in streams and never clumps for no reason */
 const WIND = `${GLSL.hash}${GLSL.noise}uniform vec4 land; uniform float t; uniform vec2 sweep;
 float psi(vec2 p){ return vnoise(vec3(p / 250., t * .42)) + .42 * vnoise(vec3(p / 104. + 7., t * .7 + 3.)); }
 void main(){ vec2 p = land.xy + gl_FragCoord.xy / vec2(160., 100.) * land.zw; const float e = 6.; vec2 g = vec2(psi(p + vec2(e, 0)) - psi(p - vec2(e, 0)), psi(p + vec2(0, e)) - psi(p - vec2(0, e))) / (2. * e); o = vec4(vec2(g.y, -g.x) * 104000. + sweep * 210., 0., 1.); }`;
 
-/* one step for every grain: A = x, y, height, time until it is let go. B = speed x, speed y, heat. C = colour */
+/* one step for every grain: A = x, y, height, time until it is let go. B = speed x, speed y, heat, how far from home (0 to 1). C = colour */
 const STEP = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-layout(location=0) out vec4 A; layout(location=1) out vec4 B; layout(location=2) out vec4 C;
+layout(location=0) out EXACT4 A; layout(location=1) out vec4 B; layout(location=2) out vec4 C;
 ${STATE}${DICE}
 uniform highp sampler2D tGoal, tTint, tWind; uniform vec4 land, hand, burst; uniform vec2 push, sweep, live, sway; uniform float dt, change, gale, span;
 void main(){
-  ivec2 c = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(tA, c, 0), b = texelFetch(tB, c, 0), g = texelFetch(tGoal, c, 0); C = texelFetch(tC, c, 0); vec4 tint = texelFetch(tTint, c, 0), r = dice(vec2(c) + 1.);
+  ivec2 c = ivec2(gl_FragCoord.xy); vec4 a = exact(tA, c), b = texelFetch(tB, c, 0), g = texelFetch(tGoal, c, 0); C = texelFetch(tC, c, 0); vec4 tint = texelFetch(tTint, c, 0), r = dice(vec2(c) + 1.);
   vec2 p = a.xy, v = b.xy; float z = a.z, wait = a.w, heat = b.z;
   if (change > .5) { wait = .04 + .80 * clamp(dot(p, sweep) / span + .5, 0., 1.) + .42 * r.x * r.x; if (g.w > .5) wait += .2 * r.y; }          // the wind arrives from one side
   wait -= dt; float age = max(-wait, 0.), go = step(wait, 0.);
@@ -57,11 +62,12 @@ void main(){
   float s = length(v); v *= min(1., 1700. / max(s, 1.)); p += v * dt;
   float up = blow * (14. + 190. * r.w * r.w) + min(s * .035, 34.) * (.3 + r.x) * go; z += (up - z) * (1. - exp(-dt * (up > z ? 5. : wait > 0. ? 2.4 : 3.6)));
   float hot = clamp(s / 1000., 0., 1.); heat += (hot - heat) * (1. - exp(-dt * (hot > heat ? 8. : 1.9))); C += (tint - C) * (1. - exp(-dt * 2.6)) * go;
-  A = vec4(p, max(z, 0.), wait); B = vec4(v, heat, 0.); }`;
+  float loose = smoothstep(14., 90., length(home - p)); loose = b.w + (loose - b.w) * (1. - exp(-dt * (loose > b.w ? 18. : 3.)));
+  A = exactly(vec4(p, max(z, 0.), wait)); B = vec4(v, heat, loose); }`;
 
 /* how much sand lies where (red), and how much is in the air above it, dropped along the light (green) */
 const HEAP_V = `${STATE}uniform vec4 land; uniform vec3 lamp; uniform float dot_; out vec2 w;
-void main(){ vec4 a = texelFetch(tA, cell(gl_VertexID), 0); float fly = smoothstep(2.5, 11., a.z); vec2 p = a.xy - lamp.xy / lamp.z * a.z * .8; gl_Position = vec4((p - land.xy) / land.zw * 2. - 1., 0., 1.); gl_PointSize = dot_; w = vec2(1. - fly, fly); }`;
+void main(){ vec4 a = exact(tA, cell(gl_VertexID)); float fly = smoothstep(2.5, 11., a.z); vec2 p = a.xy - lamp.xy / lamp.z * a.z * .8; gl_Position = vec4((p - land.xy) / land.zw * 2. - 1., 0., 1.); gl_PointSize = dot_; w = vec2(1. - fly, fly); }`;
 const HEAP_F = `in vec2 w; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float k = max(1. - dot(q, q), 0.); o = vec4(w * k * k, 0., 1.); }`;
 const SMOOTH = `uniform sampler2D tX; uniform vec2 d; void main(){ ivec2 c = ivec2(gl_FragCoord.xy); vec2 e = 1. / vec2(textureSize(tX, 0)), u = gl_FragCoord.xy * e; vec4 s = texture(tX, u) * .2042; s += (texture(tX, u + d * e * 1.407) + texture(tX, u - d * e * 1.407)) * .3040; s += (texture(tX, u + d * e * 3.294) + texture(tX, u - d * e * 3.294)) * .0939; o = s; }`;
 /* height, slope and shade of the heaps */
@@ -79,20 +85,20 @@ void main(){ vec2 p = onTable(gl_FragCoord.xy / pr - win * .5); vec4 r = texture
   float grain = hash12(floor(p * 1.1)), cloth = .90 + .20 * vnoise(p * .035) + .10 * (grain - .5); vec3 base = vec3(.0128, .0074, .0290) * cloth; vec3 c = base * (KEY * .62 * dl * r.x * k * vec3(.86, .92, 1.15) + SKY * 1.5 * (.4 + .6 * k)); o = vec4(film(c), 1.); }`;
 /* lying grains: small, solid, each with its own tilt */
 const GRAIN_V = `${STATE}${DICE}${VIEW}${HUSH}${LIT}uniform highp sampler2D tR; uniform float pr, size, t; flat out vec3 col; flat out float big;
-void main(){ ivec2 i = cell(gl_VertexID); vec4 a = texelFetch(tA, i, 0); if (a.z > 5.) { gl_Position = vec4(3., 3., 3., 1.); gl_PointSize = 0.; return; } vec4 b = texelFetch(tB, i, 0), q = texelFetch(tC, i, 0), r = dice(vec2(i) + 1.); vec4 h = textureLod(tR, inLand(a.xy), 0.);
+void main(){ ivec2 i = cell(gl_VertexID); vec4 a = exact(tA, i); if (a.z > 5.) { gl_Position = vec4(3., 3., 3., 1.); gl_PointSize = 0.; return; } vec4 b = texelFetch(tB, i, 0), q = texelFetch(tC, i, 0), r = dice(vec2(i) + 1.); vec4 h = textureLod(tR, inLand(a.xy), 0.);
   vec3 n = normalize(vec3(-h.zw * 1.75, 1.) + (r.xyz - .5) * vec3(.62, .62, .3)), alb = pow(q.rgb, vec3(2.2)) * (.74 + .52 * r.w); float dl = max(dot(n, lamp), 0.), k = pool(a.xy, win), sh = mix(h.x, 1., clamp(a.z * .1, 0., 1.));
   float lone = smoothstep(1.2, .2, h.y); vec3 c = alb * (KEY * dl * sh * (.25 + .85 * k) * 1.12 + SKY * (.30 + .45 * n.z) * (.45 + .55 * k)) * mix(1., .42, lone);
   vec3 f = normalize(vec3((r.zw - .5) * 1.7 + .05 * sin(t * .8 + r.xy * 6.28), 1.)), hv = normalize(lamp + vec3(0., -cam.y, cam.x)); c += KEY * alb * pow(max(dot(f, hv), 0.), 240.) * 9. * sh * k;
   c += vec3(1., .25, .22) * b.z * b.z * alb * 2.6;
-  gl_Position = project(vec3(a.xy, a.z + h.y * .92 + r.x * 1.3)); float q_ = hush(gl_Position); if (r.w < q_ * .72) { gl_Position = vec4(3., 3., 3., 1.); gl_PointSize = 0.; return; } col = film(c * mix(1., .16, q_)); gl_PointSize = max(1., size * pr * (.72 + .62 * r.y) * cam.z / gl_Position.w); big = gl_PointSize; }`;
+  gl_Position = project(vec3(a.xy, a.z + h.y * .92 + r.x * 1.3)); float k_ = free_(gl_Position, b.w, r.z); if (r.w < (1. - k_) * .72) { gl_Position = vec4(3., 3., 3., 1.); gl_PointSize = 0.; return; } col = film(c) * mix(.24, 1., k_); gl_PointSize = max(1., size * pr * (.72 + .62 * r.y) * cam.z / gl_Position.w); big = gl_PointSize; }`;
 const GRAIN_F = `flat in vec3 col; flat in float big; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (big > 3.2 && r > 1.) discard; o = vec4(col * (big > 3.2 ? 1.12 + .30 * dot(q, vec2(-.6, -.6)) - .16 * r : 1.), 1.); }`;
 /* grains in the air: soft, drawn out along their path, nearer ones out of focus */
 const FLY_V = `${STATE}${DICE}${VIEW}${HUSH}${LIT}uniform highp sampler2D tR; uniform float pr, size, t; out vec2 q; flat out vec4 col; flat out float ratio;
-void main(){ ivec2 i = cell(gl_InstanceID); vec4 a = texelFetch(tA, i, 0); vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; if (a.z <= 5.) { gl_Position = vec4(3., 3., 3., 1.); return; } vec4 b = texelFetch(tB, i, 0), c = texelFetch(tC, i, 0), r = dice(vec2(i) + 1.); vec4 h = textureLod(tR, inLand(a.xy), 0.);
+void main(){ ivec2 i = cell(gl_InstanceID); vec4 a = exact(tA, i); vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; if (a.z <= 5.) { gl_Position = vec4(3., 3., 3., 1.); return; } vec4 b = texelFetch(tB, i, 0), c = texelFetch(tC, i, 0), r = dice(vec2(i) + 1.); vec4 h = textureLod(tR, inLand(a.xy), 0.);
   vec4 s = project(vec3(a.xy, a.z + h.y)), s2 = project(vec3(a.xy - b.xy * .021, a.z + h.y)); vec2 half_ = win * .5, e = (s.xy / s.w - s2.xy / s2.w) * half_; float L = length(e); vec2 x = L > .05 ? e / L : vec2(1., 0.), y = vec2(-x.y, x.x);
   float near = cam.z / s.w, blur = .35 + min(pow(a.z / 92., 2.) * 1.5, 8. + 7. * r.z), w = size * (.30 + .30 * r.y) * near + blur * .5, len = w + min(L, 46.) * .5; ratio = len / w; q = k; vec2 off = (x * k.x * len + y * k.y * w); gl_Position = vec4((s.xy / s.w * half_ - x * min(L, 46.) * .5 + off) / half_ * s.w, s.z, s.w);
   vec3 alb = pow(c.rgb, vec3(2.2)) * (.7 + .6 * r.w); float hot = b.z; vec3 glow = mix(mix(vec3(1., .52, .22), vec3(1., .16, .26), smoothstep(.12, .42, hot)), vec3(.42, .16, 1.), smoothstep(.40, .85, hot));
-  vec3 lit = alb * vec3(1., .72, .44) * (.30 + .55 * r.x) * (.3 + .8 * pool(a.xy, win)) + glow * (.05 + .62 * hot) * (.35 + r.x); float al = clamp(size * .62 / (w * (1. + min(L, 46.) * .030 / w)), .05, .95) * smoothstep(5., 9., a.z); float q_ = hush(s); col = vec4(film(lit * mix(1., .20, q_)), al * mix(1., .24, q_) * step(q_ * .80, r.w)); }`;
+  vec3 lit = alb * vec3(1., .72, .44) * (.30 + .55 * r.x) * (.3 + .8 * pool(a.xy, win)) + glow * (.05 + .62 * hot) * (.35 + r.x); float al = clamp(size * .62 / (w * (1. + min(L, 46.) * .030 / w)), .05, .95) * smoothstep(5., 9., a.z); float k_ = free_(s, b.w, r.z); col = vec4(film(lit) * mix(.20, 1., k_), al * mix(.24, 1., k_) * step((1. - k_) * .80, r.w)); }`;
 const FLY_F = `in vec2 q; flat in vec4 col; flat in float ratio; void main(){ vec2 p = q; p.x = max(abs(p.x) * ratio - (ratio - 1.), 0.); float r = dot(p, p); float a = col.a * smoothstep(1., .25, r); if (a < .004) discard; o = vec4(col.rgb * a, a * .86); }`;
 
 /* ---------------------------------------------------------------- maps: how much sand belongs where */
@@ -269,7 +275,7 @@ start(() => {
   const P_ = { wind: new Program(gl, WIND), step: new Program(gl, STEP), heap: new Program(gl, HEAP_F, HEAP_V), smooth: new Program(gl, SMOOTH), relief: new Program(gl, RELIEF), table: new Program(gl, TABLE), grain: new Program(gl, GRAIN_F, GRAIN_V), fly: new Program(gl, FLY_F, FLY_V) };
   const none = gl.createVertexArray(), near = { filter: gl.NEAREST };
   /* two sets of state, three textures each */
-  const set = () => { const A = texture(gl, null, { w: SIDE, h: SIDE, format: 'rgba32f', ...near }), B = texture(gl, null, { w: SIDE, h: SIDE, format: 'rgba16f', ...near }), C = texture(gl, null, { w: SIDE, h: SIDE, format: 'rgba16f', ...near }), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); [A, B, C].forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x.tex, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]); return { A, B, C, fb, w: SIDE, h: SIDE }; };
+  const set = () => { const A = texture(gl, null, { w: SIDE, h: SIDE, format: 'exact', ...near }), B = texture(gl, null, { w: SIDE, h: SIDE, format: 'rgba16f', ...near }), C = texture(gl, null, { w: SIDE, h: SIDE, format: 'rgba16f', ...near }), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); [A, B, C].forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x.tex, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]); return { A, B, C, fb, w: SIDE, h: SIDE }; };
   let S = set(), S2 = set(), n = N; const tWind = target(gl, 160, 100, { format: 'rg16f' });
   const goal = new Float32Array(N * 4), tint = new Uint8Array(N * 4), tGoal = texture(gl, null, { w: SIDE, h: SIDE, format: 'rgba32f', ...near, data: goal }), tTint = texture(gl, null, { w: SIDE, h: SIDE, format: 'rgba8', ...near, data: tint });
 
@@ -278,7 +284,7 @@ start(() => {
   const M = Math.floor(N * 0.963), sx = new Float32Array(M), sy = new Float32Array(M), sc = new Uint32Array(M), dust = new Float32Array((N - M) * 2); for (let i = 0; i < dust.length; i++) dust[i] = rand();
   const SAND = [[246, 190, 110], [246, 190, 110], [240, 176, 96], [252, 222, 166], [255, 236, 200], [226, 140, 74], [214, 104, 78], [120, 70, 54]], own = new Uint8Array(N); for (let i = 0; i < N; i++) own[i] = rand() < 0.94 ? (rand() * 7) | 0 : 7;
 
-  const quiet = new Float32Array(16); let W = 1, H = 1, small = false, label = [1, 1], land = [0, 0, 1, 1], cam = [1, 0, 1000, 0], tX, tX2, tR, per = 1, perTo = 1, box = null, now = null, sweep = [1, 0], turn = 0, change = 0, gale = 0;
+  const quiet = new Float32Array(16); let W = 1, H = 1, small = false, flat = false, label = [1, 1], land = [0, 0, 1, 1], cam = [1, 0, 1000, 0], tX, tX2, tR, per = 1, perTo = 1, box = null, now = null, sweep = [1, 0], turn = 0, change = 0, gale = 0;
   function* pour(m) {
     const { map, w, h } = m; let { sum, cx } = m.keep?.sums || {};
     if (!sum) { sum = new Float32Array(w * h); cx = new Float64Array(w + 1); for (let i = 0; i < w; i++) sum[i] = map[i]; for (let i = w; i < sum.length; i++) { sum[i] = sum[i - w] + map[i]; if (i % 180000 === 0) yield; } for (let x = 0, a = 0; x < w; x++) cx[x + 1] = a += sum[(h - 1) * w + x]; if (m.keep) m.keep.sums = { sum, cx }; yield; }
@@ -290,13 +296,13 @@ start(() => {
     }
     for (let i = 0, j = 0; i < N; i++, j += 4) {
       if (i % 14000 === 13999) yield; let s = slot[i], c;
-      if (s >= M) { const k = (s - M) * 2; const g = i % 10 < 3, turn_ = dust[k + 1] * TAU, far = dust[k] ** 0.72; let X = g ? land[0] + land[2] * dust[k + 1] : Math.cos(turn_) * far * W * 0.64; const Y = g ? land[1] + land[3] * dust[k] : box.y + Math.sin(turn_) * far * H * 0.66, v = (dust[k] * 7.13 + dust[k + 1] * 3.7) % 1; if (Math.hypot(Math.max(0, X + W / 2) / label[0], Math.max(0, Y + H / 2) / label[1]) < 0.72 + 0.7 * v) X = label[0] * 1.2 - W / 2 + ((v * 9.7 + dust[k]) % 1) * (W - label[0] * 1.2); goal[j] = X; goal[j + 1] = Y; goal[j + 2] = 0; goal[j + 3] = 1; c = SAND[own[i]]; tint[j] = c[0]; tint[j + 1] = c[1]; tint[j + 2] = c[2]; continue; }
+      if (s >= M) { const k = (s - M) * 2; const g = i % 10 < 3, turn_ = dust[k + 1] * TAU, far = dust[k] ** 0.72; let X = g ? land[0] + land[2] * dust[k + 1] : box.x + Math.cos(turn_) * far * W * 0.64; const Y = g ? land[1] + land[3] * dust[k] : box.y + Math.sin(turn_) * far * H * 0.66, v = (dust[k] * 7.13 + dust[k + 1] * 3.7) % 1; if (Math.hypot(Math.max(0, X + W / 2) / label[0], Math.max(0, Y + H / 2) / label[1]) < 0.72 + 0.7 * v) X = label[0] * 1.2 - W / 2 + ((v * 9.7 + dust[k]) % 1) * (W - label[0] * 1.2); goal[j] = X; goal[j + 1] = Y; goal[j + 2] = 0; goal[j + 3] = 1; c = SAND[own[i]]; tint[j] = c[0]; tint[j + 1] = c[1]; tint[j + 2] = c[2]; continue; }
       if (i % 9 === 0) s = (rand() * M) | 0; goal[j] = sx[s]; goal[j + 1] = sy[s]; goal[j + 3] = 0; const at = sc[s]; goal[j + 2] = m.loose ? m.loose((at % w) / w, ((at / w) | 0) / h) : 0; c = SAND[own[i]];
       if (m.tint) { const q = at * 4, v = Math.max(m.tint[q], m.tint[q + 1], m.tint[q + 2], 1), k = (0.62 + 0.38 * v / 255) * (0.84 + 0.16 * (own[i] / 7)) * 255 / v; tint[j] = Math.min(255, m.tint[q] * k); tint[j + 1] = Math.min(255, m.tint[q + 1] * k); tint[j + 2] = Math.min(255, m.tint[q + 2] * k); } else { tint[j] = c[0]; tint[j + 1] = c[1]; tint[j + 2] = c[2]; }
     }
     yield; perTo = m.relief * all * kx * ky / M; tGoal.update(goal, false); tTint.update(tint, false);
   }
-  const roomFor = () => ({ w: small ? W * 0.90 : Math.min(W * 0.72, 1280), h: small ? H * 0.32 : H * 0.42 });
+  const roomFor = () => ({ w: small ? W * 0.90 : flat ? Math.min(W * 0.72, W - 236) : Math.min(W * 0.72, 1280), h: small ? H * 0.32 : H * 0.42 });
   /** Show a word ({ word }) or a picture ({ pic }). The sums take a few frames, so nothing ever stutters. */
   let job = null, ahead = null, rest = 0;
   /** go on with a piece of work for a few milliseconds; true when it is finished */
@@ -315,15 +321,15 @@ start(() => {
   for (const pic of PICTURES) { const b = el('button', { className: 'chip', type: 'button', onclick: () => pic.w && pick(pic) }, pic.name); b.pic = pic; buttons.push(b); if (pic.src) loadImage(pic.src).then((im) => Object.assign(pic, { ...photo(im, pic.name), ...pic })); }
   /* the visitor's own photograph: read here, drawn here, sent nowhere */
   const own_ = el('button', { className: 'chip', type: 'button', onclick: () => file.click() }, 'Your photo'); buttons.push(own_);
-  const take = async (f) => { if (!f || !f.type.startsWith('image/')) return; try { const im = await createImageBitmap(f, { imageOrientation: 'from-image' }); own_.pic = photo(im); pick(own_.pic); } catch { own_.textContent = 'Try another photo'; } };
+  const take = async (f) => { if (!f || !f.type.startsWith('image/')) return; try { const im = await createImageBitmap(f, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(f)); own_.pic = photo(im); pick(own_.pic); } catch { own_.textContent = 'Try another photo'; } };
   const file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { take(file.files[0]); file.value = ''; } }); addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => { e.preventDefault(); take(e.dataTransfer.files[0]); });
   ui.className = 'dock sand-dock'; ui.append(field, el('div', { className: 'sand-pics' }, ...buttons), file);
   const hold = () => { P.user = true; P.idle = 0; };
   addEventListener('keydown', (e) => { if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey || !/^[\p{L}\p{N}!?&]$/u.test(e.key)) return; field.focus(); });
 
   function build() {
-    const w = stage.w, h = stage.h; if (w === W && Math.abs(h - H) < (small ? 130 : 1)) return; const first = !now; W = w; H = h; small = W < 720;
-    cam = [Math.cos(TILT), Math.sin(TILT), Math.max(H * 1.55, W * 0.9), 0]; const D = cam[2], topY = (H / 2) * D / (D * cam[0] - (H / 2) * cam[1]), low = (-H / 2) * D / (D * cam[0] + (H / 2) * cam[1]), wide = W * (D + topY * cam[1]) / D; land = [-wide / 2 - 30, low - 30, wide + 60, topY - low + 60]; box = { x: 0, y: small ? H * 0.07 : H * 0.045 }; label = small ? [W * 0.95, 215] : [470, 300];
+    const w = stage.w, h = stage.h; if (w === W && Math.abs(h - H) < (small ? 130 : 1)) return; const first = !now; W = w; H = h; small = upright(W, H); flat = !small && !CAP && H <= 480;
+    cam = [Math.cos(TILT), Math.sin(TILT), Math.max(H * 1.55, W * 0.9), 0]; const D = cam[2], topY = (H / 2) * D / (D * cam[0] - (H / 2) * cam[1]), low = (-H / 2) * D / (D * cam[0] + (H / 2) * cam[1]), wide = W * (D + topY * cam[1]) / D; land = [-wide / 2 - 30, low - 30, wide + 60, topY - low + 60]; box = { x: flat ? -100 : 0, y: small && H < 520 && !document.querySelector('.label')?.offsetHeight ? -80 /* the keyboard is out and the title gone: under the chips */ : small ? H * 0.07 : H * 0.045 }; label = small ? [W * 0.95, 215] : flat ? [250, 130] : [470, 300];
     quiet.fill(-999); [['.top'], ['.label h1', '.label .line', '.label .hint'], ['.label .btn'], ['.next']].forEach((names, i) => { const r = names.flatMap((q) => [...document.querySelectorAll(q)]).flatMap((e) => [e, ...e.querySelectorAll('*')]).map((e) => e.getBoundingClientRect()).filter((e) => e.width > 1); if (r.length) quiet.set([Math.min(...r.map((e) => e.left)) - 8, H - Math.max(...r.map((e) => e.bottom)) - 6, Math.max(...r.map((e) => e.right)) + 8, H - Math.min(...r.map((e) => e.top)) + 6], i * 4); });
     tX?.free(); tX2?.free(); tR?.free(); const k = Math.min(0.5, Math.sqrt(520000 / (land[2] * land[3]))), size = [Math.ceil(land[2] * k), Math.ceil(land[3] * k)]; tX = target(gl, ...size, { format: 'rg16f' }); tX2 = target(gl, ...size, { format: 'rg16f' }); tR = target(gl, ...size); tR.k = k;
     if (first) { const a = new Float32Array(N * 4), c = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const q = SAND[own[i]]; a[i * 4 + 3] = -0.4; c[i * 4] = q[0] / 255; c[i * 4 + 1] = q[1] / 255; c[i * 4 + 2] = q[2] / 255; } seed = a; gl.bindTexture(gl.TEXTURE_2D, S.C.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RGBA, gl.FLOAT, c); now = { word: 'RAY' }; }
@@ -350,8 +356,8 @@ start(() => {
     const spread = 2.6 * tR.k; pass(gl, P_.smooth, { tX, d: [spread, 0] }, tX2); pass(gl, P_.smooth, { tX: tX2, d: [0, spread] }, tX); const px = 1 / (tR.k * tR.k), unit = px / (dot_ * dot_ * 0.2618);          // one splat holds one grain
     pass(gl, P_.relief, { tX, land, lamp, per: per * share * unit / px, top: 44 }, tR);
     pass(gl, P_.table, { ...v, tR, pr: stage.pr });
-    gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(none); P_.grain.use().set({ ...v, ...s, quiet, tR, pr: stage.pr, size }); gl.drawArrays(gl.POINTS, 0, n);
-    gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); P_.fly.use().set({ ...v, ...s, quiet, tR, pr: stage.pr, size }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(none); P_.grain.use().set({ ...v, ...s, quiet, wide: small ? 136 : 170, tR, pr: stage.pr, size }); gl.drawArrays(gl.POINTS, 0, n);
+    gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); P_.fly.use().set({ ...v, ...s, quiet, wide: small ? 136 : 170, tR, pr: stage.pr, size }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
   }
 
   /* ---- left alone, it writes and draws by itself */

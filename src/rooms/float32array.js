@@ -5,7 +5,7 @@
  */
 import { world, THREE, glyphShape } from '../engine/three.js';
 import { calm, params } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
+import { room, start, el, reading } from '../engine/frame.js';
 import { GLYPHS } from '../glyphs.js';
 import { clamp, lerp, damp, smooth, spectrum, rng } from '../engine/math.js';
 
@@ -167,7 +167,7 @@ start(async () => {
   /* on an upright screen the sculpture takes the room between the line at the top and the title, whatever that is */
   const view = { k: 1, x: 0, y: 0 }, fit = () => {
     const w = stage.w, h = stage.h, c = S.cam, lab = clean || S !== TALL ? null : document.querySelector('.label')?.getBoundingClientRect();
-    if (!lab?.height) { view.k = 1; view.x = clean ? 0 : -c.off * w - (h < 520 ? 58 : 0); view.y = -c.up * h / (S === TALL ? 844 : 900); return; }
+    if (!lab?.height) { /* on a phone held sideways a little smaller, so that the letters at the back stay below the menu */ const x1 = clean ? 0 : -c.off * w - (h < 520 ? 58 : 0), y1 = -c.up * h / (S === TALL ? 844 : 900), k = clean || S === TALL || h > 480 ? 1 : Math.min(1, (h - 57) / (h * .878)), foot = h - 13; view.k = k; view.x = (k - 1) * w / 2 + x1; view.y = k * (foot + y1) - foot; return; }
     const top = w > 720 ? 190 : 110, low = lab.top - 14, s = Math.max(.3, Math.min((low - top) / 533, (w - 20) / 345)); view.k = s * 844 / h; view.x = (view.k - 1) * w / 2; view.y = h * view.k / 2 - (top + low - 25 * s) / 2;
   };
   stage.onResize((w, h) => { const tall = h > w * 1.05, s = tall ? TALL : WIDE; U.uRes.value.set(cv.width, cv.height); if (s !== S || !S.done) { S = s; layoutAll(); S.done = true; WIDE.done = S === WIDE; TALL.done = S === TALL; } camera.fov = S.cam.fov * (tall ? 1 : Math.max(1, 1.5 / (w / h) * .98)); camera.updateProjectionMatrix(); dirty = 3; fit(); });
@@ -198,7 +198,8 @@ start(async () => {
 
   /* what each layer is about to show: every layer hears the news a little later than the one before it */
   const SNAP = 24, ring = Array.from({ length: SNAP }, () => ({ t: -99, v: COUNT.map((n) => new Float32Array(n)) })); let head = 0; const scale = [1, 1, 1, 1, 1], goal = COUNT.map((n) => new Float32Array(n)), LAG = .115;
-  const snap = () => { const s = ring[head = (head + 1) % SNAP]; s.t = now; if (empty) s.v.forEach((v) => v.fill(0)); else { s.v[0].set(net.x); s.v[1].set(net.a1); s.v[2].set(net.a2); s.v[3].set(net.a3); for (let c = 0; c < 13; c++) s.v[4][c] = net.out[c]; } };
+  const snap = () => { if (now - ring[head].t > .022) ring[head = (head + 1) % SNAP].t = now; const s = ring[head];      // by the clock and not by the picture: the last layer needs .46 s of memory on every screen
+    if (empty) s.v.forEach((v) => v.fill(0)); else { s.v[0].set(net.x); s.v[1].set(net.a1); s.v[2].set(net.a2); s.v[3].set(net.a3); for (let c = 0; c < 13; c++) s.v[4][c] = net.out[c]; } };
   /* how tall is tall: the strongest value each layer reaches on my own thirteen signs */
   { const peak = [1, 0, 0, 0, 1]; for (const n of NAMES) { see(HAND[n].map((s) => pen(s).flat()), net.x); net.run(); [net.a1, net.a2, net.a3].forEach((a, k) => { const s = Array.from(a).filter((v) => v > 0).sort((p, q) => p - q); peak[k + 1] = Math.max(peak[k + 1], s[Math.floor(s.length * .985)] || 0); }); } peak.forEach((p, k) => (scale[k] = 1 / (p || 1))); net.x.fill(0); }
   const say = el('p', { className: 'net-say', 'aria-hidden': 'true' }), aloud = el('p', { className: 'sr', 'aria-live': 'polite' }), odds = el('p', { className: 'net-odds' }, WRONG), clear = el('button', { type: 'button', className: 'chip', onclick: () => { hands(); if (!empty) fading = .001; sound.noise({ f: 900, to: 300, d: .16, g: .08 }); } }, 'Clear'); ui.className = 'net'; ui.append(el('div', { className: 'net-dock' }, el('div', {}, say, odds), clear), aloud);
@@ -218,7 +219,7 @@ start(async () => {
   };
   const SHOW = ['3', '8', 'R', 'A', 'Y', '5', '2', '7', '4', '9', '6', '0', '1']; let pilot = true, show = 0, hold = .8, idle = 0; const r = rng(5);
   const hands = () => { pilot = false; idle = 0; ghost = null; };
-  addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('#how:popover-open')) return; const k = e.key.toUpperCase(); if (NAMES.includes(k)) { hands(); write(k); } else if (/^(Backspace|Delete)$/.test(e.key)) { hands(); if (!empty) fading = .001; } });
+  addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || reading()) return; const k = e.key.toUpperCase(); if (NAMES.includes(k)) { hands(); write(k); } else if (/^(Backspace|Delete)$/.test(e.key)) { hands(); if (!empty) fading = .001; } });
 
   /* ---------------------------------------------------------------- pointer */
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3(), pl = new THREE.Plane(); let grab = '', yaw = 0, lift = 0, sway = 0, drift = 1;
@@ -242,7 +243,7 @@ start(async () => {
   renderer.debug.checkShaderErrors = false; uniformsReady(); await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(above, ortho)]); window.__ready = true;
 
   stage.run((dt, t) => {
-    now = t; U.uTime.value = t; idle += dt; if (P.user && (P.down || P.dx || P.dy)) idle = 0; if (!pilot && idle > 24 && !document.querySelector('#how:popover-open')) { pilot = true; hold = 0; }
+    now = t; U.uTime.value = t; idle += dt; if (P.user && (P.down || P.dx || P.dy)) idle = 0; if (!pilot && idle > 24 && !reading()) { pilot = true; hold = 0; }
     pointer(dt); if (ghost) ghostStep(dt); else if (pilot) { hold -= dt; if (hold < 0) { if (!empty && !fading) { fading = .001; hold = .3; } else { write(SHOW[show++ % SHOW.length], r); hold = calm() ? 3.4 : show === 1 ? 2.35 : 1.55; } } }
     if (fading) { fading += dt; deskU.uFade.value = 1 - smooth(0, .26, fading); if (fading > .26) wipe(); }
     if (fresh) { fresh = false; if (empty) { if (answer !== -1) { answer = -1; sure = 0; snap(); tell('Waiting for a number'); } } else think(); }

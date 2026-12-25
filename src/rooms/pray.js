@@ -6,7 +6,7 @@
  * The water mirrors a second picture taken from below the surface, stretched by small waves.
  */
 import { Stage, calm, CAP, params } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
+import { room, start, el, typeset } from '../engine/frame.js';
 import { context, Program, pass, target, texture, GLSL, HEAD, VERT } from '../engine/gl.js';
 import { clamp, lerp, damp, smooth, noise, rng, TAU } from '../engine/math.js';
 
@@ -53,7 +53,8 @@ uniform sampler2D uBelow, uSmear, uWave; uniform vec4 uRing[4], uFire[3]; unifor
 /* the grid under the waves is turned away from the line of sight, or its seams would run straight to the horizon */
 const mat2 A = mat2(.853, .522, -.522, .853), B = mat2(.697, -.717, .717, .697); const vec2 K = vec2(.013, .066), L = vec2(.043, .185);
 vec2 slope(vec2 p, float a, float b){ return textureGrad(uWave, A * (p * K) + vec2(.0012, .0050) * uT, A * vec2(a * K.x, 0.), A * vec2(0., b * K.y)).xy * A * .66 + textureGrad(uWave, B * (p * L) + vec2(-.0036, .0110) * uT, B * vec2(a * L.x, 0.), B * vec2(0., b * L.y)).xy * B * .34; }
-vec3 lit(vec3 p, vec3 n, vec3 v, vec3 alb, float gloss){ vec3 c = alb * vec3(.016, .030, .062) * (.6 + .4 * n.y); for (int i = 0; i < 3 * uK; i++) { vec3 l = uFire[i].xyz - p; float d2 = dot(l, l); l /= sqrt(d2); float nl = max(dot(n, l), 0.), nh = max(dot(n, normalize(l + v)), 0.); c += FL * uFire[i].w * nl / (d2 + .2) * (alb + gloss * pow(nh, 48.)); } return c; }
+/* three lights: the sky, the thousands of lanterns over the far shore, and the ones close by. Without the second the jetty is a black block as soon as the lantern in front has left */
+vec3 lit(vec3 p, vec3 n, vec3 v, vec3 alb, float gloss){ vec3 c = alb * (vec3(.034, .058, .108) * (.6 + .4 * n.y) + vec3(.62, .27, .085) * uShore * (.34 * max(n.y, 0.) + .66 * max(dot(n, vec3(.23, .28, -.93)), 0.) + .10)); for (int i = 0; i < 3 * uK; i++) { vec3 l = uFire[i].xyz - p; float d2 = dot(l, l); l /= sqrt(d2); float nl = max(dot(n, l), 0.), nh = max(dot(n, normalize(l + v)), 0.); c += FL * uFire[i].w * nl / (d2 + .2) * (alb + gloss * pow(nh, 48.)); } return c; }
 vec3 wood(vec3 p, vec3 v, float px){
   float w = .176, k = p.z / w, id = floor(k), f = fract(k) - .5, r = hash11(id + 91.), g = fbm(vec2(p.x * 1.6 + r * 40., p.z * 30. + id * 7.)), soft = px / w + .012, gap = smoothstep(.5, .5 - soft * 1.6 - .02, abs(f)) * smoothstep(uJetty.x, uJetty.x - .02 - r * .035, abs(p.x));
   vec3 alb = mix(vec3(.050, .037, .030), vec3(.190, .140, .104), g) * (.6 + .75 * r), n = normalize(vec3((g - .5) * .10, 1., (r - .5) * .10 + f * .16)); vec2 nail = vec2(abs(p.x) - uJetty.x + .17, abs(f * w) - .035); alb *= 1. - .8 * smoothstep(.011 + px, .008, length(nail));
@@ -73,7 +74,7 @@ void main(){
       float under = smoothstep(.55, .0, max(abs(p.x) - uJetty.x, uJetty.y - p.z)); c *= 1. - .75 * under;
     }
   }
-  for (int i = 0; i < 2 * uK; i++) { vec3 m; vec2 a = vec2(float(i) * 2. - 1., 0.) * (uJetty.x + .03) + vec2(0., uJetty.y + .16); float t = post(ro, rd, a, m); if (t < near) { near = t; vec3 p = ro + rd * t; if (p.y > -.1) { hard = 1.; float g = vnoise(vec2(atan(m.x, m.z) * 9., p.y * 3.)); c = lit(p, normalize(m + vec3(g - .5, 0., .5 - g) * .3), -rd, vec3(.115, .086, .066) * (.5 + g), .06); } } }
+  for (int i = 0; i < 2 * uK; i++) { vec3 m; vec2 a = vec2(float(i) * 2. - 1., 0.) * (uJetty.x + .03) + vec2(0., uJetty.y + .16); float t = post(ro, rd, a, m); if (t < near) { near = t; vec3 p = ro + rd * t; if (p.y > -.1) { hard = 1.; float g = vnoise(vec2(atan(m.x, m.z + m.y) * 9., p.y * 3.)); /* + m.y: the flat top of a post points nowhere, and an angle of nothing is "not a number" on a Mac or a phone. The glow made a black box of it, across the whole lantern */ c = lit(p, normalize(m + vec3(g - .5, 0., .5 - g) * .3), -rd, vec3(.115, .086, .066) * (.5 + g), .06); } } }
   o = vec4(c, hard);
 }`;
 
@@ -200,7 +201,6 @@ start(async () => {
   const stage = new Stage({ dpr: 2, budget: 3.2, min: 0.45 }), gl = context(stage.canvas), P = stage.pointer, FONT = '"Caveat Brush", "Segoe Print", cursive';
   const chip = String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)), lo = params.get('q') === 'low' || (params.get('q') !== 'high' && !CAP && (/intel|mali|adreno|powervr|swiftshader|llvmpipe|basic render/i.test(chip) || matchMedia('(pointer: coarse)').matches));
   stage.canvas.setAttribute('role', 'img'); stage.canvas.setAttribute('aria-label', 'A mountain lake at night with thousands of paper lanterns rising over the water. A paper lantern floats in front of you, waiting for your wish.');
-  if (!CAP) Object.assign(stage.canvas.style, { opacity: 0, transition: 'opacity 1.6s' });
 
   /* ------ the field */
   const input = el('input', { type: 'text', className: 'wish-in', maxLength: 80, placeholder: 'Write a wish', autocomplete: 'off', spellcheck: false, enterKeyHint: 'send' }), note = el('p', { className: 'wish-note', role: 'status' }, 'Your words stay on this page.'); input.setAttribute('aria-label', 'Your wish');
@@ -208,7 +208,7 @@ start(async () => {
   addEventListener('keydown', (e) => { if (document.activeElement === document.body && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !' []'.includes(e.key)) input.focus(); });
 
   const pr = await brew(gl, { wave: WAVE, smear: SMEAR, scene: SCENE(lo), atlas: ATLAS, hero: HERO(lo), down: DOWN, up: UP, grade: GRADE, edges: EDGES }), crowdP = new Program(gl, CROWD, CROWD_V), threadP = new Program(gl, THREAD, THREAD_V);
-  await Promise.race([document.fonts.load(`80px ${FONT}`, 'A wish'), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
+  await typeset([[`80px ${FONT}`, 'A wish']]);
   const mips = (t) => { gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.generateMipmap(gl.TEXTURE_2D); };
   const wave = target(gl, 256, 256, { mip: true, wrap: gl.REPEAT }); pass(gl, pr.wave, { uRes: [256, 256] }, wave); mips(wave); { const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, lo ? 4 : 8); }
   const cell = lo ? 160 : 256, atlas = target(gl, cell * 10, cell, { mip: true }); pass(gl, pr.atlas, { uRes: [cell * 10, cell], uK: 1 }, atlas); mips(atlas); gl.texParameterf(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 5);
@@ -252,8 +252,8 @@ start(async () => {
   let lap = null, nextBell = 4; const water = (t) => { if (!sound.on) return; lap ??= sound.bed({ type: 'lowpass', f: 420, q: 0.5, wet: 0.15 }); lap.level(0.045 + 0.035 * noise(t * 0.45) + 0.02 * noise(t * 1.3, 5)); lap.freq(380 + 190 * noise(t * 0.4, 9)); if (t > nextBell) { nextBell = t + 6 + 6 * Math.random(); bell(Math.floor(Math.random() * 6), 0.018, 0, Math.random() * 1.4 - 0.7); } };
 
   /* ------ a wish on its way */
-  const EY = 1.5, J = [1.12, -6.9, 0.42], REST = [0, 1.06, -3.3]; let sheet = 0, time = 0, flow = 300, amp = 0, asked = 0, mineUp = 0; const flying = [];
-  const fresh = () => ({ sheet: sheets[sheet++ % 3], text: '', s: -1, seed: 3 + sheet * 7.7, guest: false, age: 0 }); let wait = fresh();
+  const EY = 1.5, J = [1.12, -6.9, 0.42], REST = [0, 1.06, -3.3]; let sheet = 0, time = 0, flow = 300, asked = 0, mineUp = 0; const flying = [];
+  const fresh = () => ({ sheet: sheets[sheet++ % 3], text: '', s: -1, seed: 3 + sheet * 7.7, guest: false, age: 0 }); let wait = { ...fresh(), age: 9 };   // the first one is there and lit from the first picture on
   const send = (text, guest) => { const h = wait; h.text = text; h.guest = guest; h.s = 0; write(h.sheet, text); flying.push(h); wait = fresh(); write(wait.sheet, ''); if (flying.length > 2) retire(flying.shift()); [[0.35, 2], [1.6, 4], [2.9, 5], [4.4, 7], [6.4, 8]].forEach(([w, i]) => bell(i, 0.075, w)); sound.noise({ d: 0.9, a: 0.12, g: 0.10, type: 'bandpass', f: 500, to: 1500, q: 0.7, wet: 0.3 });
     if (!guest) { mineUp++; note.textContent = `Your words stay on this page. ${mineUp === 1 ? 'One brighter light is yours.' : `${mineUp} brighter lights are yours.`}`; } };
   /* then it takes its place left of the crowd, where it can be found again */
@@ -273,8 +273,8 @@ start(async () => {
 
   const frame = (dt, now) => {
     const film = CAP && P.auto, t = film && now > 1 ? 1 + (now - 1) % 6 : now;
-    build(); if (stage.frame % 40 === 2) measure(); const slow = calm() ? 0.4 : 1, tall = clamp((1.15 - wide) / 0.6), busy = document.activeElement === input || input.value !== ''; time += dt * slow; flow += dt * slow; amp = damp(amp, 1, 1.2, dt); water(t);
-    if (film) { if (t < before) { flying.length = own.length = sheet = 0; wait = fresh(); Object.assign(cam, { pitch: 0.075, yaw: 0, k: Math.tan(23 * Math.PI / 180) }); } before = t; time = t; flow = 300 + t; amp = 1; wait.age = 9; }
+    build(); if (stage.frame % 40 === 2) measure(); const slow = calm() ? 0.4 : 1, tall = clamp((1.15 - wide) / 0.6), busy = document.activeElement === input || input.value !== ''; time += dt * slow; flow += dt * slow; water(t);
+    if (film) { if (t < before) { flying.length = own.length = sheet = 0; wait = fresh(); Object.assign(cam, { pitch: 0.075, yaw: 0, k: Math.tan(23 * Math.PI / 180) }); } before = t; time = t; flow = 300 + t; wait.age = 9; }
 
     /* who is writing */
     if (film) { const text = WISHES[0]; if (!flying.length) { write(wait.sheet, text); if (t > 1.05) send(text, true); } const q = t - 1; if (flying.length) flying[0].s = q * 0.92 + 0.40 * Math.max(0, t - 4) ** 2; }
@@ -305,7 +305,7 @@ start(async () => {
       const s = h.s, full = waiting ? 0.42 + 0.06 * noise(time * 0.4, h.seed) : lerp(0.42, 1, smooth(0.2, 2.1, s)), flick = 1 + 0.07 * noise(t * 8, h.seed) + 0.05 * noise(t * 17, h.seed + 4), flare = waiting ? 0 : 1.1 * Math.exp(-(((s - 0.32) / 0.20) ** 2)), power = (waiting ? 0.95 : lerp(0.95, 1.55, smooth(0.05, 1.3, s)) + flare * 0.5) * flick, loose = waiting ? 0 : smooth(1.5, 4, s);
       h.age += dt; const p = waiting ? [REST[0] + 0.035 * noise(time * 0.35, h.seed) * sway, REST[1] + 0.022 * Math.sin(time * 0.9), REST[2]] : h.pos, spin = 0.13 * noise(time * 0.23, h.seed + 2) + loose * 0.15 * Math.sin(s * 0.8 + 2.2) + smooth(6, 12, s) * 0.8, tx = 0.055 * noise(time * 0.5, h.seed + 5) + push[0] * 0.05 + loose * 0.05 * Math.sin(s * 1.3) + (waiting ? nudge * 0.13 * Math.sin((time - nudgeT) * 4.6) : 0), tz = 0.04 * noise(time * 0.45, h.seed + 8) + 0.03 * loose;
       const far = Math.hypot(p[0], p[2]), M = turn(spin, tx, tz), H = lerp(0.97, 1, full) * Math.max(1, far * 0.0145), alpha = waiting ? (flying.length ? Math.max(smooth(8.9, 10.2, lead.s), asked * smooth(3.4, 4.8, lead.s)) : 1) * smooth(0, flying.length || h.age < 1.4 ? 1.2 : 0, h.age) : 1; if (alpha < 0.004) return; const c = p.map((v, i) => v + M[1][i] * 0.5 * H); fires.set([p[0] + M[1][0] * 0.1, p[1] + M[1][1] * 0.1, p[2] + M[1][2] * 0.1, power * alpha * 5.5], Math.min(list.length, 2) * 4);
-      list.push({ h, p, M: M.flat(), H, c, base: p, waiting, u: { uAt: [...p, H], uTurn: M.flat(), uState: [full, power * amp * (1 + 0.8 * smooth(20, 80, far)), alpha, noise(t * 5, h.seed)], uInk: h.sheet.tex } });
+      list.push({ h, p, M: M.flat(), H, c, base: p, waiting, u: { uAt: [...p, H], uTurn: M.flat(), uState: [full, power * (1 + 0.8 * smooth(20, 80, far)), alpha, noise(t * 5, h.seed)], uInk: h.sheet.tex } });
     };
     place(wait, true); for (const h of flying) place(h, false); if (list.length === 0) fires.fill(0);
     const box = (c, H, W, HH) => { const d = [c[0] - e[0], c[1] - e[1], c[2] - e[2]], z = dot(d, F); if (z < 0.3) return null; const r = 0.72 * H / z / cam.k * HH / 2 * 1.06, x = (dot(d, R) / z / cam.k * HH + W) / 2, y = (dot(d, U) / z / cam.k * HH + HH) / 2; return [x, y, r]; };
@@ -317,7 +317,7 @@ start(async () => {
     if (!P.auto && (P.type === 'mouse' || P.pressed)) { let best = P.type === 'mouse' ? 26 : 42; for (const w of own) { if (w.guest || !w.text) continue; const b = box([w.p[0], w.p[1] + 0.9, w.p[2]], 1, stage.w, stage.h), d = b ? Math.hypot(b[0] - P.x, stage.h - b[1] - P.y) : 99; if (d < best) { best = d; pick = w; pickT = P.type === 'mouse' ? 0.2 : 4; } } }
     pickT -= dt; if (pickT > 0 && follow < 0.2 && own.includes(pick)) { const b = box([pick.p[0], pick.p[1] + 0.9, pick.p[2]], 1, stage.w, stage.h); if (b) { tag.textContent = pick.text; tag.style.translate = `${Math.round(clamp(b[0], 140, stage.w - 140))}px ${Math.round(stage.h - b[1])}px`; } tag.classList.toggle('on', !!b); } else tag.classList.remove('on');
 
-    const scene = { ...base, uShore: amp, uWave: wave, uRing: rings, uFire: fires, uJetty: J, uHor: hor }, full = { ...scene, uRes: [T.w, T.h], uMirror: 0 }, half = { ...scene, uRes: [T.below.w, T.below.h], uMirror: 1 };
+    const scene = { ...base, uShore: 1, uWave: wave, uRing: rings, uFire: fires, uJetty: J, uHor: hor }, full = { ...scene, uRes: [T.w, T.h], uMirror: 0 }, half = { ...scene, uRes: [T.below.w, T.below.h], uMirror: 1 };
     if (hor > -0.02) { pass(gl, pr.scene, { ...half, uBelow: wave, uSmear: wave }, T.below); sprites(crowd, crowd.n, { ...half, uAtlas: atlas, uOwn: 0 }, T.below); if (n) sprites(ownB, n, { ...half, uAtlas: atlas, uOwn: 1 }, T.below); for (const h of list) lay({ ...half, ...h.u }, [h.c[0], -h.c[1], h.c[2]], h.H, T.below); mips(T.below); const sm = [T.sm1.w, T.sm1.h]; pass(gl, pr.smear, { uA: T.below, uRes: sm, uStep: [0.026, 0], uSoft: 1.5 }, T.sm2); pass(gl, pr.smear, { uA: T.sm2, uRes: sm, uStep: [0, 0.022 / cam.k], uSoft: 0 }, T.sm1); }
     pass(gl, pr.scene, { ...full, uBelow: T.below, uSmear: T.sm1 }, T.hdr); sprites(crowd, crowd.n, { ...full, uAtlas: atlas, uOwn: 0 }, T.hdr); if (n) sprites(ownB, n, { ...full, uAtlas: atlas, uOwn: 1 }, T.hdr);
     const thread = (p, fade, power, drop) => { if (fade <= 0.01) return; gl.bindFramebuffer(gl.FRAMEBUFFER, T.hdr.fb); gl.viewport(0, 0, T.w, T.h); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(crowd.vao); threadP.use().set({ ...full, uA: [p[0], lerp(p[1] + 0.01, J[2] + 0.02, drop), p[2]], uB: [0.05, J[2], -3.75], uSag: [0.05 * Math.sin(time * 0.6) + drop * 0.25, -0.03 - drop * 0.1, 0], uFade: fade, uPower: power }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 50); gl.disable(gl.BLEND); };
@@ -329,5 +329,5 @@ start(async () => {
     /* and it melts back into its own first second */
     if (film) { const i = Math.round(t * 60); if (now < 1.03 && i > 5) { if (i % 2) show(T.ldr, T.hdr, reel[i >> 1] = target(gl, T.cw, T.ch, { format: 'rgba8' })); } else if (reel[(i - 360) >> 1]) { const a = reel[(i - 360) >> 1]; gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, smooth(6.1, 7, t)); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); show(a, a); gl.disable(gl.BLEND); } }
   };
-  stage.run(frame); window.__ready = true; stage.canvas.style.opacity = 1;
+  stage.run(frame); window.__ready = true;
 });

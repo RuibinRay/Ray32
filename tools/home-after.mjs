@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { ROOMS, N } from '../src/data.js';
 import { GLYPHS, layout } from '../src/glyphs.js';
 import { roomHex } from '../src/engine/math.js';
@@ -12,6 +13,9 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const has = (f) => fs.existsSync(path.join(ROOT, f));
 const walk = (d) => !has(d) ? [] : fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (/^(out|renders|node_modules|__pycache__)$/.test(e.name) ? [] : walk(`${d}/${e.name}`)) : [`${d}/${e.name}`]));
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+/* the first picture of the film in 32 x 18 points, as part of the page: it lies in the frame, out of focus, until the picture itself has come */
+const soft = async (f, w, h) => (has(f) ? `url(data:image/webp;base64,${(await sharp(path.join(ROOT, f)).resize(w, h, { fit: 'fill' }).webp({ quality: 62, effort: 6, smartSubsample: true }).toBuffer()).toString('base64')})` : 'none');
+const WIDE = await soft('assets/trailer.jpg', 32, 18), TALL = await soft('assets/trailer-tall.jpg', 18, 32);
 export function count() {
   const files = [...walk('src'), ...walk('css'), ...walk('tools'), ...walk('blender'), ...walk('higgsfield'), ...walk('trailer')].filter((f) => /\.(js|mjs|css|py|glsl)$/.test(f));
   const lines = files.reduce((n, f) => n + read(f).split('\n').filter((l) => l.trim()).length, 0);
@@ -38,9 +42,11 @@ function closing() {
 export function after() {
   const c = count(), mine = ROOMS.filter((r) => r.by === 'ray'), yours = ROOMS.filter((r) => r.by !== 'ray'), film = has('assets/trailer.mp4');
   const row = (role, who) => `<div><dt>${role}</dt><dd>${who}</dd></div>`;
+  /* the frame has the shape of its film before it is laid out for the first time: otherwise it grows when the script comes, and whoever loads the page again here is pushed away */
   return `<section id="film" aria-label="The film"${film ? '' : ' hidden'}>
+<script>if(innerHeight>innerWidth)document.currentScript.parentNode.className='tall'</script>
 <div class="throw" aria-hidden="true"></div>
-<figure><video id="trailer" preload="none" playsinline poster="assets/trailer.jpg" data-wide="assets/trailer.mp4" data-tall="assets/trailer-tall.mp4"></video>
+<figure style="--wide:${WIDE};--tall:${TALL}"><video id="trailer" preload="none" playsinline poster="assets/trailer.jpg" data-wide="assets/trailer.mp4" data-tall="assets/trailer-tall.mp4"></video>
 <button type="button" class="play"><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M2 1L23 14L2 27Z"/></svg><span>Play the film</span></button></figure>
 </section>
 <section id="made">

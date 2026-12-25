@@ -59,7 +59,7 @@ function eel(g, t, f) {
 function runner() {
   const c = new Cat({ scale: 1 }); c.speed = 520; for (let i = 0; i < 240; i++) c.update(1 / 60); const v0 = c.phase; void v0;
   return function cat(g, t, f) {
-    const { w, h, K, tall, bare } = f, S = (tall ? 1.26 : bare ? 2.7 : 2.55) * K, ox = w * (tall ? .53 : .475), oy = h * (tall ? .56 : bare ? .80 : .70); c.phase = mod(t, 1); c.t = t * .001; c.build(1, 1, 0, 0);
+    const { w, h, K, tall, bare, foot } = f, S = (tall ? 1.26 : bare ? 2.7 : 2.55) * K, ox = w * (tall ? .53 : .475), oy = h * (tall ? .56 : bare ? .80 : .70); c.phase = mod(t, 1); c.t = t * .001; c.build(1, 1, 0, 0);
     const P = (i, B) => [ox + (B ? c.B : c.A)[i * 4] * S, oy - (B ? c.B : c.A)[i * 4 + 1] * S, (B ? c.B : c.A)[i * 4 + 2] * S]; const cone = (i) => { const [ax, ay, ar] = P(i), [bx, by, br] = P(i, true), a = Math.atan2(by - ay, bx - ax); ball(g, ax, ay, ar); ball(g, bx, by, br); blob(g, [[ax - Math.sin(a) * ar, ay + Math.cos(a) * ar], [ax + Math.sin(a) * ar, ay - Math.cos(a) * ar], [bx + Math.sin(a) * br, by - Math.cos(a) * br], [bx - Math.sin(a) * br, by + Math.cos(a) * br]]); };
     const far = [11, 12, 13, 14, 15, 16, 17, 18], near = []; for (let i = 0; i < c.n; i++) if (!far.includes(i)) near.push(i);
     /* far legs: only an outline of light */
@@ -72,8 +72,8 @@ function runner() {
     for (const i of [20, 21, 24, 25]) { const a = P(i), b = P(i, true), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 12 * S) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; for (let d = 9 * S; d < l - 3 * S; d += 11.5 * S) { const R = lerp(a[2], b[2], d / l) * 1.3, e = 2.5 * S; blob(g, [[a[0] + ux * d - uy * R, a[1] + uy * d + ux * R], [a[0] + ux * (d + e * .7) , a[1] + uy * (d + e * .7)], [a[0] + ux * d + uy * R, a[1] + uy * d - ux * R], [a[0] + ux * (d + e * 2) + uy * R, a[1] + uy * (d + e * 2) - ux * R], [a[0] + ux * (d + e * 2.7), a[1] + uy * (d + e * 2.7)], [a[0] + ux * (d + e * 2) - uy * R, a[1] + uy * (d + e * 2) + ux * R]]); } }
     for (let i = c.n - 8; i < c.n; i += 2) { const a = P(i), b = P(i, true), an = Math.atan2(b[1] - a[1], b[0] - a[0]), q = 7.5 * S; blob(g, [[a[0] - Math.sin(an) * q, a[1] + Math.cos(an) * q], [a[0] + Math.sin(an) * q, a[1] - Math.cos(an) * q], [lerp(a[0], b[0], .55) + Math.sin(an) * q, lerp(a[1], b[1], .55) - Math.cos(an) * q], [lerp(a[0], b[0], .55) - Math.sin(an) * q, lerp(a[1], b[1], .55) + Math.cos(an) * q]]); }
     const e = [ox + c.E[0] * S, oy - c.E[1] * S]; ball(g, e[0], e[1], 5.6 * S); g.fillStyle = '#fff'; ball(g, e[0] + 1.2 * S, e[1] - 1.4 * S, 2.1 * S);
-    /* the ground goes by */
-    const gy = oy + 9 * K, G = (tall ? 78 : 150) * K; for (let j = 0; j < 4; j++) { const y = gy + (14 + j * j * 13) * K, len = G * (.34 + j * .16), th = (5 + j * 3.4) * K, x0 = !tall && !bare && y > h - 270 ? 500 : 0; if (y > h - (tall ? 212 : 92) && !bare) break; for (let x = -G * 2 - mod(t, 1) * G * (1) + (j % 2) * G * .5; x < w + G; x += G) { const a = Math.max(x, x0), b = x + len; if (b > a) g.fillRect(a, y, b - a, th); } }
+    /* the ground goes by. In a low window its four lines move closer together: the last one ends above the next link */
+    const gy = oy + 9 * K, G = (tall ? 78 : 150) * K, q = tall || bare || h <= 480 ? 1 : Math.min(1, (foot - gy) / (146.2 * K)); for (let j = 0; j < 4; j++) { const y = gy + (14 + j * j * 13) * K * q, len = G * (.34 + j * .16), th = (5 + j * 3.4) * K * q, x0 = !tall && !bare && y > h - 270 ? 500 : 0; if (!bare && (tall ? y > h - 212 : y + th > foot + .5)) break; for (let x = -G * 2 - mod(t, 1) * G * (1) + (j % 2) * G * .5; x < w + G; x += G) { const a = Math.max(x, x0), b = x + len; if (b > a) g.fillRect(a, y, b - a, th); } }
   };
 }
 
@@ -126,13 +126,14 @@ start(async () => {
   const slice = new Program(gl, SLICE), show = new Program(gl, LOOK), PLATES = [['Eel', eel], ['Cat', runner()], ['Letters', letters], ['Ray', manta], ['Eye', eye]]; await warm();
   const S = { w: 0, h: 0, W: 0, H: 0, U: 3, off: 0, vel: 0, want: 0, plate: 0, next: 0, building: -1, x: 0, hand: 0 }, lift = new Spring(0, { stiffness: 60, damping: .95 }), pic = document.createElement('canvas'), g = pic.getContext('2d', { willReadFrequently: false }); let tex = null, plate = null;
 
-  /* whole device pixels, whatever the zoom */
-  const size = (W, H) => { if (S.W === W && S.H === H) return; const w = stage.w, h = stage.h, tall = w / h < .8, pr = W / w; Object.assign(S, { w, h, W, H, tall, pr }); cv.width = W; cv.height = H; S.U = Math.max(1, Math.round((tall ? .67 : 1) * pr)); plate?.free(); plate = target(gl, W, H, { format: 'r8', filter: gl.NEAREST }); pic.width = W; pic.height = H; if (tex) gl.deleteTexture(tex.tex); tex = null; for (let i = 0; i < N; i++) print(i); };
+  /* whole device pixels, whatever the zoom. due: the exact size, taken over right before the next picture */
+  let due = null;
+  const size = (W, H) => { if (S.W === W && S.H === H) return; const w = stage.w, h = stage.h, tall = w / h < .8, pr = W / w, link = document.querySelector('.next')?.getBoundingClientRect(); Object.assign(S, { w, h, W, H, tall, pr, foot: (link?.height ? link.top : h - 97) - 8 }); cv.width = W; cv.height = H; S.U = Math.max(1, Math.round((tall ? .67 : 1) * pr)); plate?.free(); plate = target(gl, W, H, { format: 'r8', filter: gl.NEAREST }); pic.width = W; pic.height = H; if (tex) gl.deleteTexture(tex.tex); tex = null; for (let i = 0; i < N; i++) print(i); };
   function print(i) {
-    const { w, h, tall, pr } = S, K = tall ? w / 390 : Math.min(h / 900, w / 1440 * 1.12) * (bare ? 1.0 : 1); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, S.W, S.H); g.setTransform(pr, 0, 0, pr, 0, 0); PLATES[S.plate][1](g, i / N, { w, h, K, tall, bare, pr });
+    const { w, h, tall, pr } = S, K = tall ? w / 390 : Math.min(h / 900, w / 1440 * 1.12) * (bare ? 1.0 : 1); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, S.W, S.H); g.setTransform(pr, 0, 0, pr, 0, 0); PLATES[S.plate][1](g, i / N, { w, h, K, tall, bare, pr, foot: S.foot });
     if (!tex) tex = texture(gl, pic, { filter: gl.NEAREST }); else tex.update(pic); pass(gl, slice, { uPic: tex, uU: S.U, uPhase: i, uRes: [S.W, S.H - 1] }, plate);
   }
-  try { new ResizeObserver((e) => { const b = e[0].devicePixelContentBoxSize?.[0]; const d = window.devicePixelRatio || 1; if (b && Math.abs(b.inlineSize - innerWidth * d) < 3) size(b.inlineSize, b.blockSize); }).observe(cv, { box: 'device-pixel-content-box' }); } catch { /* older browsers get the rounded size */ }
+  try { new ResizeObserver((e) => { const b = e[0].devicePixelContentBoxSize?.[0]; const d = window.devicePixelRatio || 1; if (b && Math.abs(b.inlineSize - innerWidth * d) < 3) due = [b.inlineSize, b.blockSize]; }).observe(cv, { box: 'device-pixel-content-box' }); } catch { /* older browsers get the rounded size */ }
   stage.onResize((w, h) => { const d = window.devicePixelRatio || 1; size(Math.round(w * d), Math.round(h * d)); });
 
   /* controls */
@@ -146,6 +147,7 @@ start(async () => {
 
   stage.auto = (t) => ({ x: S.w / 2, y: S.h / 2, down: false }); let grab = 0, ticks = 0, was = true;
   stage.run((dt, t) => {
+    if (due) { size(...due); due = null; }
     const W = S.U * N; if (stage.frame === 2) cv.style.pointerEvents = '';
     if (P.auto) {
       if (!was) { was = true; clock = 0; S.want = S.off; }

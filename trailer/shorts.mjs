@@ -14,7 +14,7 @@ export const SHORTS = {
   raymarch: { say: ['This slime is', 'a web page'], from: 1.6, song: 8 },
   tray: { say: ['A whole town', 'in a box'], from: 0.9, song: 8, down: 110, word: 2.5, hand: false, ink: (t) => (t < 3.42 ? '#101114' : '#fff') },
   astray: { say: ['A world in', 'a snow globe'], from: 0.8, song: 26, word: 2.5, hand: false },
-  foray: { say: ['Seven worlds,', 'no cuts'], from: 1.0, song: 26, path: 'rooms/foray.html?film&v=.83', word: 2.5, hand: false, shade: '14,14,22', dim: .54 },
+  foray: { say: ['Seven worlds,', 'no cuts'], from: 1.0, song: 26, path: 'rooms/foray.html?v=.83', word: 2.5, hand: false, shade: '14,14,22', dim: .54 },
   crayon: { say: ['Draw it and', 'it walks'], from: 6.6, song: 8, before: "if(t>=5.7&&!window.__asked){window.__asked=1;__room.help('star')}", each: "const k=(f-105)/165;if(k>=0&&k%1===0)__room.help(['heart','fish','rocket','cat'][k])" },
   rayleigh: { say: ['This page is', 'full of water'], from: 1.35, song: 8 },
   /* its own order: the eight stages, then the live lamp in five colours, traced sixty-four times over for every picture */

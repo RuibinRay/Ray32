@@ -1,8 +1,8 @@
 /* RESPRAY: one page in eight designs. The page under the paint is always real; the paint is a picture of the next one. */
 import { Stage, CAP, params } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
+import { room, start, el, typeset, notch } from '../engine/frame.js';
 import { context, loadImage, warm } from '../engine/gl.js';
-import { clamp, lerp, ease, rng, Spring } from '../engine/math.js';
+import { clamp, lerp, ease, rng, Spring, upright } from '../engine/math.js';
 import { DESIGNS, pageHTML } from './respray/page.js';
 import { paintshop, NOZZLE, HOSE, GUN_RATIO } from './respray/paint.js';
 
@@ -27,10 +27,10 @@ start(async () => {
   let nxt = (cur + 1) % N, loaded = false, ready = false;                  // loaded: its picture is on the graphics card. ready: its live page can take over
   const wear = (sheet, i) => { sheet.dataset.d = DESIGNS[i].id; sheet.dataset.size = size; };
   const stills = new Map(), still = (i) => { const k = `${DESIGNS[i].id}-${size}`; if (!stills.has(k)) stills.set(k, loadImage(`../assets/respray/${k}.webp`).then((im) => im.decode().then(() => im))); return stills.get(k); };
-  const dressed = async (i) => { await Promise.all(DESIGNS[i].fonts.map((f) => document.fonts.load(f).catch(() => {}))); await Promise.all([...sheets[1].querySelectorAll('img')].map((m) => m.decode().catch(() => {}))); };
+  const dressed = async (i) => { await typeset(DESIGNS[i].fonts); await Promise.all([...sheets[1].querySelectorAll('img')].map((m) => m.decode().catch(() => {}))); };
 
   /* ---- state of the job */
-  const s = { fill: 0, paint: 1, wet: 0, t: 0, grain: 1, tin: tins[nxt], runs: [], mist: [0, 0, 60, 0], quiet: [0, 0, 1, 1], quiet2: [-900, -900, 1, 1], gun: { pos: [0, 0], size: [200, 300], rot: 0, trig: 0, level: 0.13, slosh: 0, alpha: 0, back: 1, hose: new Float32Array(8), shadowHose: new Float32Array(8) } };
+  const s = { fill: 0, paint: 1, wet: 0, t: 0, grain: 1, tin: tins[nxt], runs: [], mist: [0, 0, 60, 0], quiet: [0, 0, 1, 1], quiet2: [-900, -900, 1, 1], quiet3: [-900, -900, 1, 1], gun: { pos: [0, 0], size: [200, 300], rot: 0, trig: 0, level: 0.13, slosh: 0, alpha: 0, back: 1, hose: new Float32Array(8), shadowHose: new Float32Array(8) } };
   let phase = 'paint', clock = 0, cover = 0, let_go = false, cool = 0, done = 0;
   const GW = 30, GH = 24, grid = new Float32Array(GW * GH);
 
@@ -121,20 +121,20 @@ start(async () => {
   /* ---- where everything stands */
   const label = document.getElementById('label'); let corner = null;   // where the words in the bottom right corner begin
   function layout(w, h) {
-    const edge = clamp(w * 0.022, 16, 32), kind = w <= 720 || w / h < 0.82 ? 'phone' : 'desk', [aw, ah] = ART[kind]; let k, x, y;
+    const edge = clamp(w * 0.022, 16, 32) + notch(), up = upright(w, h), kind = up || w / h < 0.82 ? 'phone' : 'desk', [aw, ah] = ART[kind]; let k, x, y;
     if (clean) { k = Math.min((w - Math.min(126, w * 0.12)) / aw, (h - 44) / ah); x = (w - aw * k) / 2; y = (h - ah * k) / 2; }
-    else if (w <= 720) { const top = 110, foot = 78; k = Math.min((w - 18) / aw, (h - top - foot) / ah); x = (w - aw * k) / 2; y = top + Math.max(0, (h - top - foot - ah * k) / 2); }
-    else if (h < 560) { const left = 262, side = 60 + edge, top = 48, foot = 26; k = Math.min((w - left - side) / aw, (h - top - foot) / ah); x = w - side - aw * k; y = top + (h - top - foot - ah * k) / 2; }      // a phone on its side: the paints stand beside the sheet
+    else if (up) { const top = 110, foot = 78; k = Math.min((w - 18) / aw, (h - top - foot) / ah); x = (w - aw * k) / 2; y = top + Math.max(0, (h - top - foot - ah * k) / 2); }
+    else if (h < 560) { const left = 262 + notch(), side = 60 + edge, top = 48, foot = 26; k = Math.min((w - left - side) / aw, (h - top - foot) / ah); x = w - side - aw * k; y = top + (h - top - foot - ah * k) / 2; }      // a phone on its side: the paints stand beside the sheet
     else {
       const top = 76, under = 74 + edge, left = 442 + edge, side = Math.min((w - left - edge) / aw, (h - top - under) / ah), over = Math.min((w - edge * 2) / aw, (h - top - under - 210) / ah);
       if (side >= over) { k = side; x = w - edge - aw * k; y = top + Math.max(0, h - top - under - ah * k) * 0.32; } else { k = over; x = (w - aw * k) / 2; y = top; }
     }
     box = [Math.round(x), Math.round(y), Math.round(aw * k), Math.round(ah * k)]; S = Math.sqrt(box[2] * box[3]) * 0.083;
     Object.assign(panel.style, { left: box[0] + 'px', top: box[1] + 'px', width: box[2] + 'px', height: box[3] + 'px' }); panel.style.setProperty('--zoom', box[2] / aw);
-    ui.style.setProperty('--x', box[0] + 'px'); ui.style.setProperty('--y', box[1] + box[3] + 'px'); ui.style.setProperty('--w', box[2] + 'px'); ui.style.setProperty('--m', box[1] + box[3] / 2 + 'px');
+    ui.style.setProperty('--x', box[0] + 'px'); ui.style.setProperty('--y', box[1] + box[3] + 'px'); ui.style.setProperty('--w', box[2] + 'px'); ui.style.setProperty('--m', box[1] + box[3] / 2 + 'px'); ui.classList.toggle('tight', box[0] + 586 > w - edge + 8);      // eight lids and the longest name beside them
     s.gun.size = [0, 0]; s.gun.size[1] = clamp(box[3] * (kind === 'phone' ? 0.42 : 0.6), 210, 460); s.gun.size[0] = s.gun.size[1] * GUN_RATIO; s.grain = (window.devicePixelRatio || 1) > 1.5 ? 1.35 : 1;
-    const clear = (e) => { const r = clean || !e ? null : e.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2, r.width / 2, r.height / 2] : [-900, -900, 1, 1]; }; s.quiet = clear(label); s.quiet2 = clear(document.querySelector('.next'));
-    corner = clean || w <= 720 || h < 560 ? null : [box[0] + box[2] - 190, box[1] + box[3] - 64];
+    const clear = (e) => { const r = clean || !e ? null : e.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2, r.width / 2, r.height / 2] : [-900, -900, 1, 1]; }; s.quiet = clear(label); s.quiet2 = clear(document.querySelector('.next')); s.quiet3 = clear(document.querySelector('.top .tools'));
+    corner = clean || up || h < 560 ? null : [box[0] + box[2] - 190, box[1] + box[3] - 64];
     shop.place(box, kind, [tins[4 % N].map(() => 0.93), tins[2], tins[6], tins[7]].map((c, i) => (i ? c : tins[1])));
     if (kind !== size) { size = kind; for (const q of sheets) q.dataset.size = kind; wear(sheets[0], cur); grid.fill(0); cover = 0; s.runs.length = 0; shop.strip(); if (phase !== 'paint') { phase = 'paint'; s.fill = 0; s.paint = 1; } loaded = false; load(nxt); }
   }
@@ -143,7 +143,7 @@ start(async () => {
   const rndShake = (on) => (on ? (rnd() - 0.5) * 0.7 : 0);
   const stage = new Stage({ host, canvas, dpr: 2, budget: 5 }); let gx = 0, gy = 0, vx = 0, first = true;
   await warm(); stage.onResize(layout); show(); note();
-  await document.fonts.ready; await dressed(cur); for (const n of [panel, ui]) n.classList.add('ready'); await still(nxt); if (CAP) await Promise.all([still((nxt + 1) % N), ...DESIGNS[(nxt + 1) % N].fonts.map((f) => document.fonts.load(f))]);
+  await dressed(cur); for (const n of [panel, ui]) n.classList.add('ready'); await still(nxt); if (CAP) await Promise.all([still((nxt + 1) % N), ...DESIGNS[(nxt + 1) % N].fonts.map((f) => document.fonts.load(f))]);
   for (let i = 0; i < 40 && !ready; i++) await new Promise((r) => setTimeout(r, 25));
 
   stage.run((dt, t, st) => {

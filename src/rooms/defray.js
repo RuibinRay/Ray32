@@ -5,8 +5,8 @@
  * draft.js, which draws that box anywhere between sketch and finished while the app underneath keeps working.
  * The money is in defray/sums.js, the drawings in defray/art.js.
  */
-import { ticker, calm, CAP, params } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
+import { ticker, steady, calm, CAP, params } from '../engine/stage.js';
+import { room, start, el, typeset } from '../engine/frame.js';
 import { toClipboard } from '../engine/clipboard.js';
 import { clamp, lerp, inv, smooth, mod, noise, Spring, ease } from '../engine/math.js';
 import { PEOPLE, FOOD } from './defray/art.js';
@@ -54,7 +54,7 @@ class Roll {
 start(async () => {
   window.__ready = false;
   const { ui, sound } = room(), root = document.documentElement, clean = params.has('clean'), host = document.getElementById('stage');
-  await Promise.all(['600 17px Gabarito', '800 30px Gabarito', '27px "Nanum Pen Script"'].map((f) => document.fonts.load(f).catch(() => 0)));
+  await typeset(['600 17px Gabarito', '800 30px Gabarito', '27px "Nanum Pen Script"']);
 
   /* ------------------------------------------------------------ the bill */
   const fresh = () => [
@@ -125,11 +125,12 @@ start(async () => {
   let M = false, W = 390, H = 844, k = 1, cx = 0, cy = 0, TOP = 50, BOT = 34, ROW = 68, LT = 134, MX = 0, MY = 0, KEY = 50, sh = new Spring(224, { stiffness: 260, damping: 0.86 }), stop = 0, stops = [224, 500, 780];
   const prog = (i) => (i ? clamp((sh.x - stops[1]) / (stops[2] - stops[1])) : clamp((sh.x - stops[0]) / (stops[1] - stops[0])));
   let TIPY = 196, BARY = 306, SNUG = false, TERSE = false, CZ = 0.43, DY = 0.15, STEP = 205;                  // on a short phone the settle page and the dish page pack themselves closer
+  let moved = false;                                                         // the window has another size: laid out again right before the next picture, or the drawing would be gone for a moment
   let was = '', LH = 20, LOW = false, UP = false;                            // LOW: a phone on its side. UP: a tablet held upright
   const layout = () => {
-    const w = host.clientWidth, h = host.clientHeight, now = w + 'x' + h + '@' + window.devicePixelRatio; if (now === was) return; was = now; M = w <= 720; LOW = !M && !clean && h < 560; UP = !M && !clean && h > w; LH = clean || w < 1120 ? 17 : 20; host.classList.toggle('tight', LH < 20);
-    if (M) { const top = clean ? 0 : 124, room = h - top - (clean ? 0 : 74); H = Math.max(420, room); k = clamp(room / H, 0.8, 1); W = Math.ceil(w / k); cx = w / 2; cy = top + H * k / 2; TOP = 2; BOT = 14; ROW = 62; MX = MY = 0; }      // on a short phone the whole app shrinks a little, so its last button stays free
-    else { W = 390; H = 844; TOP = 50; BOT = 34; ROW = 68; MX = clean || LOW ? 60 : UP || w >= 1120 ? 168 : 156; MY = 24; const a = clean ? 6 : LOW ? 8 : UP ? 58 : 24, b = clean ? 6 : LOW ? 20 : UP ? 252 : 124; k = Math.min((h - a - b) / (H + 2 * MY), 1.1); cx = LOW ? w / 2 - 15 : w / 2; cy = a + (h - a - b) / 2; }
+    const w = host.clientWidth, h = host.clientHeight, now = w + 'x' + h + '@' + window.devicePixelRatio; if (now === was) return; was = now; const side = !clean && w > 540 && w > h && h < 560 /* a phone on its side, a small one, too */; M = w <= 720 && !side; LOW = !M && !clean && h < 560; UP = !M && !clean && h > w; LH = clean || w < 1120 || h < 640 ? 17 : 20; host.classList.toggle('tight', LH < 20);
+    if (M) { const half = h < 480 && !clean, top = clean ? 0 : half ? 54 : 124, room = h - top - (clean ? 0 : half ? 66 : 74); H = Math.max(420, room); k = clamp(room / H, half ? 0.42 : 0.8, 1); W = Math.ceil(w / k); cx = w / 2; cy = top + H * k / 2; TOP = 2; BOT = 14; ROW = 62; MX = MY = 0; }      // on a short phone the whole app shrinks a little, so its last button stays free
+    else { W = 390; H = 844; TOP = 50; BOT = 34; ROW = 68; MX = clean || LOW ? 60 : UP || w >= 1120 ? 168 : 156; MY = 24; const a = clean ? 6 : LOW ? 8 : UP ? 58 : 24, b = clean ? 6 : LOW ? 20 : UP ? 252 : 124; k = Math.min((h - a - b) / (H + 2 * MY), 1.1, side && w <= 720 ? (w - 426) / (W + 2 * MX) : 9); cx = LOW ? w / 2 - (w <= 720 ? 69 : 15) : w / 2; cy = a + (h - a - b) / 2; }
     LT = TOP + 84; const pad = M ? 10 : 0, h2 = H - TOP - (M ? 8 : 14); const brief = H < 575; KEY = brief ? clamp(40 + (H - 420) * 0.13, 40, 52) : clamp((H - 440) / 5.4, 40, 52);
     stops = [190 + BOT, Math.min(470 + BOT + pad, h2 - 40), h2]; if (!G) sh.set(stops[stop]);
     const go1 = stops[1] - BOT - 56; SNUG = go1 < 374; TERSE = go1 < 328; TIPY = SNUG ? 184 : 196; BARY = SNUG ? 269 : 306; payBar.o.h = SNUG ? 46 : 60; partBar.o.h = brief ? Math.round(clamp(36 + (H - 420) * 0.09, 36, 50)) : 50;      // go1: where the big button starts on the settle page
@@ -379,13 +380,14 @@ start(async () => {
   const pilotStart = () => { show = demo(); showT = 0; show.next(); hand.show = 1; };
 
   /* ------------------------------------------------------------ one frame */
+  const [CUT, BOTH, how] = 'maskImage' in document.body.style ? ['maskImage', 'maskComposite', 'intersect'] : ['webkitMaskImage', 'webkitMaskComposite', 'source-in'];   // the second is what phones know that stay on Chrome 119
   const waveMask = (n, x, y, w, h, a, b, inv) => { const L = H + TILT * W, L1 = h + TILT * w, c = y + TILT * x, f = (d) => ((d * L - c) / L1 * 100).toFixed(1) + '%', [p, q] = inv ? ['#0000', '#000'] : ['#000', '#0000']; return `linear-gradient(${180 - Math.atan(TILT) * 57.2958}deg, ${p} ${f(a)}, ${q} ${f(b)})`; };
   const surface = (n, x, y, w, h, on, off) => {       // show a surface only where the first wave has passed and the second has not
     const g = []; if (on !== null) { if (on <= 0) { set(n, 'visibility', 'hidden'); return; } if (on < 1) g.push(waveMask(n, x, y, w, h, on * (1 + BAND) - BAND * 0.7, on * (1 + BAND) - BAND * 0.3)); } if (off !== null) { if (off >= 1) { set(n, 'visibility', 'hidden'); return; } if (off > 0) g.push(waveMask(n, x, y, w, h, off * (1 + BAND) - BAND * 0.7, off * (1 + BAND) - BAND * 0.3, true)); }
-    set(n, 'visibility', 'visible'); set(n, 'maskImage', g.length ? g.join(',') : 'none'); if (g.length > 1) set(n, 'maskComposite', 'intersect');
+    set(n, 'visibility', 'visible'); set(n, CUT, g.length ? g.join(',') : 'none'); if (g.length > 1) set(n, BOTH, how);
   };
   let prevS = -1, sway = 0, drew = false, cleared = true;
-  const frame = (dt, t) => {
+  const frame = (dt, t) => { if (moved) { moved = false; layout(); }
     /* the slider */
     if (show) { showT += dt; let i = 0; while (i < KEYS.length - 2 && showT > KEYS[i + 1][0]) i++; const [a, b] = [KEYS[i], KEYS[i + 1]]; seek = lerp(a[1], b[1], ease.inOut(clamp((showT - a[0]) / (b[0] - a[0])))); if (show.next(dt).done) pilotStart(); } else if (aim !== null) { const d = aim - seek; seek += clamp(d * 5.5, -1.05, 1.05) * dt; if (Math.abs(d) < 0.004) { seek = aim; aim = null; } }
     s = show || aim !== null || calm() ? seek : lerp(s, seek, 1 - Math.exp(-dt * 22)); if (Math.abs(s - seek) < 0.0006) s = seek; if (document.activeElement !== range || aim !== null) range.value = s; set(knob, 'left', `calc(${(s / 3 * 100).toFixed(2)}% + ${(18 - s / 3 * 36).toFixed(1)}px)`); names4.forEach((b, i) => { const on = Math.round(s) === i ? 'true' : 'false'; if (b._on !== on) { b._on = on; b.setAttribute('aria-current', on); } });
@@ -394,7 +396,7 @@ start(async () => {
     /* the pose */
     const lx = eye.on ? (eye.x - cx) / Math.max(300, W * k * 1.6) : 0, ly = eye.on ? (eye.y - cy) / (H * k * 0.8) : 0, on = eye.on && !show && Math.abs(eye.x - cx) < W * k / 2 + 30 && Math.abs(eye.y - cy) < H * k / 2 + 30;
     focus.to = M || s < 1.985 || on || (G && !G.pilot) || ed.to || calm() ? 1 : 0; focus.step(dt); lookX.to = clamp(lx, -1.4, 1.4); lookY.to = clamp(ly, -1, 1); lookX.step(dt); lookY.step(dt); if (!calm()) sway += dt; const free = 1 - clamp(focus.x), still = focus.x > 0.996 && e < 0.001;
-    const vw = host.clientWidth, span = 527 * k, fit = UP ? Math.min(1, (codeX(vw) - 56) / span) : 1, cz = M ? CZ : 0.6 * fit, m = new DOMMatrix().translateSelf(Math.round(cx - W * k / 2) + W * k / 2 + e * (M ? 0 : UP ? codeX(vw) - 36 - span * fit / 2 - cx : -vw * (clean ? 0.2 : LOW ? 0.06 : 0.1)), Math.round(cy - H * k / 2) + H * k / 2 + e * H * k * (M ? DY : 0.2), 0);
+    const vw = host.clientWidth, span = 527 * k, fit = UP ? Math.min(1, (codeX(vw) - 56) / span) : 1, cz = M ? CZ : 0.6 * fit, m = new DOMMatrix().translateSelf(Math.round(cx - W * k / 2) + W * k / 2 + e * (M ? 0 : UP ? codeX(vw) - 36 - span * fit / 2 - cx : -vw * (clean ? 0.2 : LOW ? (vw <= 720 ? 0 : 0.06) : 0.1)), Math.round(cy - H * k / 2) + H * k / 2 + e * H * k * (M ? DY : 0.2), 0);
     if (still) m.scaleSelf(k, k, k); else { const z = k * lerp(1, cz, e), rest = free * (1 - e); m.scaleSelf(z, z, z); m.rotateAxisAngleSelf(1, 0, 0, rest * (5 - lookY.x * 5 + Math.sin(sway * 0.7) * 1.1) + e * (55 - lookY.x * 5)); m.rotateAxisAngleSelf(0, 1, 0, rest * (-15 + lookX.x * 13 + Math.sin(sway * 0.5) * 2.4)); m.rotateAxisAngleSelf(0, 0, 1, rest * 0.6 + e * (-41 + lookX.x * 7 + Math.sin(sway * 0.4) * 1.6)); }
     m.translateSelf(-W / 2, -H / 2, 0); mat = m; pcx = cx; pcy = cy; set(view, 'perspective', still ? 'none' : VIEW + 'px'); set(view, 'perspectiveOrigin', `${pcx}px ${pcy}px`); set(rig, 'transform', still ? `matrix(${k},0,0,${k},${m.m41.toFixed(2)},${m.m42.toFixed(2)})` : m.toString());
     COLS.forEach((n, i) => { Z[i] = (still ? 0 : 0.6 + i * 0.6) + e * (i === 5 ? 1150 : 90 + i * STEP); });      // never quite level, or a press on the tilted phone can land on the layer below
@@ -446,7 +448,7 @@ start(async () => {
   const reveal = (it, q) => { if (it.q === q) return; it.q = q; const n = it.node, k2 = it.kind; if (k2 === 'text') n.style.clipPath = q >= 1 ? '' : q <= 0 ? 'inset(0 100% 0 0)' : `inset(-40% ${(100 - smooth(0.1, 0.95, q) * 104).toFixed(1)}% -40% -6%)`; else if (k2 === 'pic') { const a = smooth(0.25, 0.7, q); n.style.setProperty('--show', a); if (it.o.face || n.classList.contains('plate')) n.style.filter = q >= 1 ? '' : `opacity(${a.toFixed(3)})`; } else if (k2 !== 'surf' && k2 !== 'poly') n.style.filter = q >= 1 ? '' : `opacity(${smooth(0.2, 0.75, q).toFixed(3)})`; };
   const ruler = document.createElement('canvas').getContext('2d'), widths = new Map(), wide = (t, size) => { const id = t + size; let w = widths.get(id); if (w === undefined) { ruler.font = `600 ${size}px Gabarito, sans-serif`; if (widths.size > 400) widths.clear(); widths.set(id, w = ruler.measureText(t).width); } return w; };
   const sketchFrame = (t, wire, design) => {
-    const o = rig.getBoundingClientRect(), D = H + TILT * W, out = []; const lt = LT - 2;
+    const o = rig.getBoundingClientRect(), D = H + TILT * W, out = [], shown = []; const lt = LT - 2;      // measure every part first and touch them after, or each touch costs a new layout
     for (const it of items) {
       const al = it.o.a ? it.o.a() : 1; let x, y, w, h;
       if (it.kind === 'poly') { if (!it.pts) continue; x = 48; w = W - 96; h = 70; y = it.pts[1]; } else { const r = it.node.getBoundingClientRect(); w = r.width / k; h = r.height / k; if (w < 0.5) continue; x = (r.left - o.left) / k; y = (r.top - o.top) / k; if (it.kind === 'pic') { const c0 = Math.min(w, h); x += (w - c0) / 2; y += (h - c0) / 2; w = h = c0; } }
@@ -456,10 +458,11 @@ start(async () => {
       const d = clamp((midY + TILT * midX) / D);
       const grey = clamp((wire * (1 + BAND) - d) / BAND),
         done = clamp((design * (1 + BAND) - d) / BAND);
-      reveal(it, done);
+      shown.push(it, done);
       if (done >= 1 || al < 0.01 || y > H + 4 || y + h < -4) continue;
       Object.assign(it, { x, y, w, h, a: al, p: grey, t: it.kind === 'text' ? it.node.dataset.t : '', clip: it.plane === 'rows' ? [0, lt, W, H] : null }); it.q2 = done; out.push(it);
     }
+    for (let i = 0; i < shown.length; i += 2) reveal(shown[i], shown[i + 1]);
     const L = out.map((it) => ({ kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h, a: it.a, p: it.p, q: it.q2, o: it.o, seed: it.seed, t: it.t, clip: it.clip, pts: it.pts })), c = draft.c; draft.begin(t, calm());
     c.save(); if (M) { c.beginPath(); c.rect(0, 0, W, H); c.clip(); }
     c.save(); c.beginPath(); c.roundRect(0, 0, W, H, M ? 0 : CORNER); c.clip(); draft.sketch(L, W, H); c.restore(); if (wire < 1 && !M && !clean && !LOW) notes(wire);
@@ -472,18 +475,20 @@ start(async () => {
     const y = r0 + ROW / 2; draft.dim(0, y, 20, y, g(y), { small: true }); draft.dim(68, y + ROW, 84, y + ROW, g(y + ROW), { small: true }); draft.dim(W - 20, y + ROW * 2, W, y + ROW * 2, g(y + ROW * 2), { small: true });
     if (eye.on && s01 > 0.6 && s12 < 0.4 && !show && !G) { const [x, yy] = toLocal(eye.x, eye.y); let hit = null; for (const it of L) if (it.kind !== 'surf' && it.kind !== 'line' && it.a > 0.5 && it.p > 0.9 && it.q < 0.1 && x > it.x && x < it.x + it.w && yy > it.y && yy < it.y + it.h) hit = it; if (hit) draft.tag(hit.x, hit.y, hit.w, hit.h, 1); }
   };
-  const codeX = (w) => (M ? 18 : LOW ? w - 348 : Math.min(w - (LH < 20 ? 362 : 412), Math.max(cx + 230, w * 0.655)));      // where the code stands
+  const codeX = (w) => (M ? 18 : LOW ? w - (w <= 720 ? 278 : 348) : Math.min(w - (LH < 20 ? 362 : 412), Math.max(cx + 230, w * 0.655)));      // where the code stands
   const codeFrame = (e, t) => {
-    const v = smooth(0.35, 1, e); set(codes, 'visibility', v > 0.01 ? 'visible' : 'hidden'); set(wires, 'visibility', v > 0.01 ? 'visible' : 'hidden'); if (v < 0.01) return; const w = host.clientWidth, h = host.clientHeight, X0 = codeX(w), solo = M || LOW, y0 = clean ? 40 : 88, y1 = clean ? h - 30 : h - (UP ? 252 : 118); let hgt = 0; const lines = cards.map((c) => c.src()); lines.forEach((l) => { hgt += l.length * LH + 24; });
-    const gap = Math.max(8, (y1 - y0 - hgt) / (cards.length - 1)), one = t - dishAt < 3.2 ? cards.findIndex((c) => c.on === 'rows') : Math.floor(t / 2.6) % cards.length; if (over >= 0) dishAt = t; let y = y0;   // on phones one card at a time: the dish in hand, or each in turn
+    const v = smooth(0.35, 1, e); set(codes, 'visibility', v > 0.01 ? 'visible' : 'hidden'); set(wires, 'visibility', v > 0.01 ? 'visible' : 'hidden'); if (v < 0.01) return; const w = host.clientWidth, h = host.clientHeight, X0 = codeX(w), solo = M || LOW, tiny = LOW && w <= 720, flat = h < 700 /* a laptop: every line counts, or the last ones run into the next link */, y0 = clean ? 40 : flat ? 64 : 88, y1 = clean ? h - 30 : h - (UP ? 252 : flat ? 104 : 118); let hgt = 0; const lines = cards.map((c) => c.src()); lines.forEach((l) => { hgt += l.length * LH + 24; });
+    const gap = Math.max(flat ? 0 : 8, (y1 - y0 - hgt) / (cards.length - 1)), long = (l) => Math.max(...l.map((q) => q.replace(/<[^>]+>/g, '').replace(/&\w+;/g, '-').length)), fits = cards.map((_, i) => i).filter((i) => !tiny || (150 + lines[i].length * LH < h - 70 && long(lines[i]) * 7.25 < w - X0 - 6)), dish = cards.findIndex((c) => c.on === 'rows'), one = t - dishAt < 3.2 && fits.includes(dish) ? dish : fits.length ? fits[Math.floor(t / 2.6) % fits.length] : -1; if (over >= 0) dishAt = t; let y = y0;   // on phones one card at a time: the dish in hand, or each in turn
     cards.forEach((c, i) => {
       const L = lines[i], txt = L.map((l) => `<span>${l}</span>`).join(''), hh = L.length * LH + 24, vi = smooth(i * 0.1, 0.55 + i * 0.1, v), n = Math.ceil(vi * L.length); if (c.text !== txt) { c.text = txt; c.box.innerHTML = txt; } [...c.box.children].forEach((q, j) => set(q, 'opacity', j < n ? '1' : '0'));
-      const z = Z[COLS.indexOf(c.on)], P = [[W, 0], [W, H], [0, 0], [0, H]].map(([x, yy]) => toView(x, yy, z)).sort((p, q) => q[0] - p[0])[0], Y = M ? h - 74 - 128 : LOW ? 58 : y; set(c.box, 'transform', `translate(${X0.toFixed(1)}px, ${Y.toFixed(1)}px)`); c.dim = lerp(c.dim ?? 1, hot < 0 || COLS[hot] === c.on ? 1 : 0.35, 0.18); const show1 = solo ? (i === one ? vi : 0) : vi * c.dim; set(c.box, 'opacity', show1.toFixed(2));
+      const z = Z[COLS.indexOf(c.on)], P = [[W, 0], [W, H], [0, 0], [0, H]].map(([x, yy]) => toView(x, yy, z)).sort((p, q) => q[0] - p[0])[0], Y = M ? (h < 480 && !clean ? h - 68 - hh : h - 74 - 128) : tiny ? 140 : LOW ? 58 : y; set(c.box, 'transform', `translate(${X0.toFixed(1)}px, ${Y.toFixed(1)}px)`); c.dim = lerp(c.dim ?? 1, hot < 0 || COLS[hot] === c.on ? 1 : 0.35, 0.18); const show1 = solo ? (i === one ? vi : 0) : vi * c.dim; set(c.box, 'opacity', show1.toFixed(2));
       const my = Y + 10 + LH / 2, lx = M ? X0 + 30 : X0 - 12, g = smooth(0.1, 0.9, vi); c.line.setAttribute('d', solo ? '' : `M${P[0].toFixed(1)} ${P[1].toFixed(1)}L${lerp(P[0], (P[0] + lx) / 2, g).toFixed(1)} ${P[1].toFixed(1)}L${lerp(P[0], lx - 14, g).toFixed(1)} ${lerp(P[1], my, g).toFixed(1)}L${lerp(P[0], lx, g).toFixed(1)} ${lerp(P[1], my, g).toFixed(1)}`); set(c.line, 'opacity', show1.toFixed(2)); y += hh + gap;
     });
   };
 
-  build(); goTo(0); new ResizeObserver(layout).observe(host); layout(); ui.classList.add('ready');
+  build(); goTo(0); new ResizeObserver(() => { moved = true; }).observe(host); layout(); ui.classList.add('ready');
+  /* Four looks with everything a page can show: over the first time Chrome can stand still for a second. So each is there once, next to invisible, while the room is still behind its first view */
+  if (!CAP) { const all = [host, ui], t0 = performance.now(); for (const n of all) n.classList.add('early'); for (const v of [2.7, 1.5, 0.5, 0]) { if (v && performance.now() - t0 > 1100) continue; seek = s = v; frame(1 / 60, 0); await steady(v ? 600 : 300); } for (const n of all) n.classList.remove('early'); }
   if (!calm()) pilotStart(); addEventListener('calm', () => { if (calm() && show) { takeOver(); aim = 2; } });
   window.__room = { get s() { return s; }, sum: () => sum, flows: () => flows, edit, goTo, tapFace, seek: (v) => { takeOver(); aim = null; seek = s = v; }, state: () => ({ dishes, payers, tip }) };
   root.classList.add('defray-on'); ticker(frame); window.__ready = true;

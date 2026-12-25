@@ -5,8 +5,8 @@
  * the light in the room and once for each of six fields of the screen, so here the case glows with whatever is on it.
  */
 import { Stage, calm, params } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
-import { warm, context, Program, pass, texture, target, pingpong, GLSL } from '../engine/gl.js';
+import { room, start, el, typeset, reading } from '../engine/frame.js';
+import { warm, context, final, HEAD, Program, pass, texture, target, pingpong, GLSL } from '../engine/gl.js';
 import { clamp, rng, mod, smooth, damp, roomColor, noise } from '../engine/math.js';
 import { ROOMS } from '../data.js';
 import { layout, wordPaths } from '../glyphs.js';
@@ -203,7 +203,7 @@ start(async () => {
   window.__ready = false;
   const stage = new Stage({ dpr: 2, budget: 3.6, min: 0.5 }), gl = context(stage.canvas), P = stage.pointer, cv = stage.canvas, clean = params.has('clean');
   cv.setAttribute('aria-label', 'An old computer monitor'); cv.style.cursor = 'text';
-  await Promise.race([document.fonts.load("500 48px 'Spline Sans Mono'"), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+  await typeset(["500 48px 'Spline Sans Mono'"]);
 
   /* ---- glyphs */
   const CW = 40, CH = 80, sheet = document.createElement('canvas'); sheet.width = CW * 16; sheet.height = CH * 16;
@@ -243,12 +243,14 @@ start(async () => {
   })());
   const knobs = {};
   const layoutRoom = () => {
-    const w = stage.w, h = stage.h, tall = h > w * 1.05, lab = document.querySelector('.label')?.getBoundingClientRect(), has = lab && lab.height > 0;
+    const w = stage.w, h = stage.h, half = w <= 540 && h < 520 && !clean, tall = h > w * 1.05 && !half, lab = document.querySelector('.label')?.getBoundingClientRect(), has = lab && lab.height > 0;
     const top = tall ? (clean ? h * .16 : 136) : clean ? h * .12 : Math.max(74, h * .09), bottom = has ? Math.min(lab.top - (tall ? 44 : 28), h * .82) : tall ? h * .80 : h * .84;
     V.h = [tall ? .75 : 4 / 3, 1]; let S = Math.min((bottom - top) / 2, tall ? (w - 26) / 2 / V.h[0] : (w * .40) / V.h[0]);
     V.S = S; V.cx = w / 2; V.cy = tall ? top + S : (top + bottom) / 2; V.e = [0, .7, 5.6]; V.flat = !tall && !clean && h < 520;
     /* a phone on its side: the monitor stands beside the title and takes the whole height above the chips */
-    if (V.flat) { const free = has ? lab.right + 16 : 16; S = Math.max(50, Math.min((h - 128) / 2.77, (w - free - 16) / 3.33)); V.S = S; V.cy = 50 + 1.27 * S; V.cx = free + 1.663 * S + (w - free - 16 - 3.33 * S) * .4; } V.case = [.33, .27, tall ? .62 : .5]; V.tall = tall; V.shade = tall && has ? 1 - (lab.top - 6) / h : 0;
+    if (V.flat) { const free = has ? lab.right + 16 : 16; S = Math.max(50, Math.min((h - 128) / 2.77, (w - free - 16) / 3.33)); V.S = S; V.cy = 50 + 1.27 * S; V.cx = free + 1.663 * S + (w - free - 16 - 3.33 * S) * .4;
+      if (half) { S = Math.max(50, Math.min((h - 124) / 2.27, (w - 8) / 3.33)); V.S = S; V.cy = 50 + 1.27 * S; V.cx = w / 2; } }   /* half a phone, the keyboard has the rest: the glass takes everything above the commands */
+    V.case = [.33, .27, tall ? .62 : .5]; V.tall = tall; V.shade = tall && has ? 1 - (lab.top - 6) / h : 0;
     V.knob = [V.h[0] + .06 - .74, .74];
     const wantC = clamp(Math.round(V.h[0] * 2 * S / 11.6), 32, 68), wantR = Math.round(wantC / V.h[0] * .5); V.shell = [wantC, wantR]; V.code = tall ? [42, 28] : V.flat ? [42, 16] : [Math.round(wantC * 1.1), Math.round(wantR * 1.1)];
     const ky = -1 - V.case[2] * .55 + .022, x1 = V.knob[0] + V.knob[1], z = 5.6 / (5.6 - .22), at = (x) => [V.cx + x * z * S, V.cy - (V.e[1] + (ky - V.e[1]) * z) * S];
@@ -325,7 +327,7 @@ start(async () => {
   const formula = (s) => {
     if (!/[+\-*/%(]|\bt\b/.test(s) || !/^[\w\s.,+\-*/%()<>?:=!&|]+$/.test(s)) return false;
     if (/^[\d\s.+\-*/%()]+$/.test(s)) { try { const v = Function('"use strict";return(' + s + ')')(); if (typeof v === 'number') { tell(String(+v.toFixed(10)), HOT); return true; } } catch { /* not a sum */ } }
-    const g = s.replace(/(?<![\w.])(\d+)(?![\w.])/g, '$1.');
+    const g = s.replace(/(^|[^\w.])(\d+)(?![\w.])/g, '$1$2.');
     for (const wrapIt of [(e) => `float s_ = clamp(.5 + .5 * float(${e}), 0., 1.); color = vec3(smoothstep(.04, .72, s_), pow(s_, 2.6), .55 * sin(3.1416 * min(s_ * 1.2, 1.)) + pow(s_, 9.));`, (e) => `color = vec3(${e});`, (e) => `color = vec3(${e}, .5);`]) { const r = compile(`void main(){ float x = uv.x, y = uv.y, r = length(uv), a = atan(uv.y, uv.x); vec2 p = uv; ${wrapIt(g)} }`); if (!r.error) { shader(r.prog); T.pic = 'user'; T.panel = [0, 1, 0, 0]; T.mid = [.5, .5]; T.soft = .8; sh.log = []; sh.wait = []; say([seg('> ', DIM), seg(s, HOT)], [seg('Running it. ', DIM), seg('clear', HOT, 'clear'), seg(' takes it away.', DIM)]); return true; } }
     return false;
   };
@@ -345,7 +347,8 @@ start(async () => {
 
   /* ---------------------------------------------------------------- live shaders */
   let user = null, num = 0; const shader = (p) => { if (user && user !== p) gl.deleteProgram(user.p); user = p; };
-  const skip = '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\nout vec4 o;\n'.split('\n').length - 1 + PRE.split('\n').length - 1;
+  /* how many lines stand above the visitor's own: counted in the shader as the card gets it */
+  const skip = final(gl, HEAD + PRE + '@' + POST, true).split('\n').findIndex((l) => l.includes('@'));
   const compile = (src) => {
     const body = /\bmainImage\b/.test(src) ? src + '\nvoid main(){ vec4 c; mainImage(c, gl_FragCoord.xy); color = c.rgb; }' : src;
     if (/\bwhile\s*\(\s*(true|1)|for\s*\([^;]*;\s*;/.test(src)) return { error: { line: src.slice(0, src.search(/\bwhile\s*\(\s*(true|1)|for\s*\([^;]*;\s*;/)).split('\n').length, msg: 'a loop that never ends' } };
@@ -360,7 +363,7 @@ start(async () => {
     const base = () => (V.tall ? Math.floor(rows * .42) : TOP), view = () => rows - base() - 2;
     const load = (i) => { pick = i; src = store[EXAMPLES[i].name] ?? EXAMPLES[i].src; top = 0; if (!pilot) { ta.value = src; const at = src.indexOf('\n') + 1; ta.setSelectionRange(at, at); } apply(); };
     const apply = () => { stale = 0; want = null; const r = compile(src); err = r.error || null; if (r.prog) shader(r.prog); self.err = err; };
-    const numberAt = (i) => { const re = /(?<![\w.])(\d+\.?\d*|\.\d+)(?![\w])/g; let m; while ((m = re.exec(src))) if (i >= m.index && i <= m.index + m[0].length - (i === m.index + m[0].length ? 0 : 0) && i < m.index + m[0].length + 1) return { i: m.index, s: m[0] }; return null; };
+    const numberAt = (i) => { const re = /(^|[^\w.])(\d+\.?\d*|\.\d+)(?!\w)/g; let m; while ((m = re.exec(src))) { const at = m.index + m[1].length; if (i >= at && i <= at + m[2].length) return { i: at, s: m[2] }; } return null; };
     const lineStart = (n) => { let i = 0; while (n-- > 0) { const k = src.indexOf('\n', i); if (k < 0) return src.length; i = k + 1; } return i; };
     const indexAt = (cx, cy, tight) => { const ln = cy - base() + top, all = src.split('\n'); if (ln < 0 || cy < base() || cy > rows - 2) return -1; if (ln >= all.length) return tight ? -1 : src.length; const c = cx - 4 + side; if (tight && (c < 0 || c > all[ln].length)) return -1; return lineStart(ln) + clamp(c, 0, all[ln].length); };
     /* while a number is dragged it becomes a uniform, so the picture follows without compiling again */
@@ -381,7 +384,7 @@ start(async () => {
         for (let i = 0; i < all.length; i++) {
           const s = all[i], y = b + i - top; if (y >= b && y < rows - 1) {
             const bad = err && err.line === i + 1; text(0, y, String(i + 1).padStart(2) + ' ', bad ? RED : FAINT, 0); let k = 0;
-            const re = /(\/\/.*$)|((?<![\w.])(?:\d+\.?\d*|\.\d+)(?![\w]))|([A-Za-z_]\w*)|(\s+)|(.)/g; let m;
+            const re = /(\/\/.*$)|((?:\d+\.?\d*|\.\d+)(?!\w))|([A-Za-z_]\w*)|(\s+)|(.)/g; let m;
             while ((m = re.exec(s))) { const c = m[1] ? DIM : m[2] ? GOLD : m[3] ? (words.test(m[3]) ? SKY : mine.test(m[3]) ? HOT : MAIN) : MAIN; for (const ch of m[0]) { const idx = at + k, sel = idx >= caret && idx < end, h = hot && idx >= hot.i && idx < hot.i + hot.s.length; put(4 + k - side, y, ch, h ? GOLD : c, sel || h ? 255 : ch === ' ' ? 0 : 160, sel || h); k++; } }
             if (caret === end && caret >= at && caret <= at + s.length && blink % 1 < .6 && document.activeElement === ta && !hot) put(4 + caret - at - side, y, s[caret - at] || ' ', MAIN, 255, 1);
             if (bad) { const msg = ' ' + err.msg + ' ', x0 = Math.min(5 + s.length, Math.max(4, cols - msg.length - 1)); text(x0, y, msg.slice(0, cols - 5), RED, 255, 1); }
@@ -464,7 +467,7 @@ start(async () => {
   const focus = () => { if (!clean && document.activeElement !== ta) ta.focus({ preventScroll: true }); };
   const revive = () => { if (T.off < 0) return false; if (T.off > .7) { T.off = -1; T.on = 0; S.on(); } return true; };
   const onKey = (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.closest?.('button,a,input') && (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab')) return; if (document.querySelector('#how:popover-open')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.closest?.('button,a,input') && (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab')) return; if (reading()) return;
     if (/^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key)) return; const eat = () => { e.preventDefault(); e.stopPropagation(); };
     if (T.off >= 0) { if (e.key !== 'Tab') { revive(); eat(); } return; }
     if (e.target !== ta && e.key !== 'Tab') focus();
@@ -500,14 +503,14 @@ start(async () => {
 
   let was = ''; const fitRoom = (force) => { const k = stage.w + 'x' + stage.h; if (k === was && !force) return; was = k; layoutRoom(); if (!prog) mode(...V.shell); dirty = true; };
   stage.onResize(() => fitRoom()); document.fonts?.ready.then(() => fitRoom(true)); await fetchPlate(V.tall ? 'tall' : 'wide');
-  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ui.append(el('p', { className: 'sorry' }, 'That shader was too much for the graphics card. Reload the page to switch the monitor back on.')); stage.paused = true; });
-  boot(); if (!clean) focus(); flyBy(); window.__ready = true;
+  addEventListener('gone', () => { document.querySelector('.sorry').textContent = 'That shader was too much for the graphics card, so here is a film of the monitor. Reload the page to switch it back on.'; });
+  boot(); if (!clean && matchMedia('(hover: hover) and (pointer: fine)').matches) focus(); /* a phone waits for a tap: whoever types on half a screen loses sight of the title and the way on */ flyBy(); window.__ready = true;
 
   /* ---------------------------------------------------------------- every frame */
   const px = [0, 0]; let bed = null, outAcc = 0;
   stage.run((dt, t) => {
     blink += dt; idle += dt; pointer(dt);
-    if (!pilot && idle > 50 && !document.querySelector('#how:popover-open') && !Object.keys(store).length && T.off < 0) { if (prog) quit(); flyBy(); }
+    if (!pilot && idle > 50 && !reading() && !Object.keys(store).length && T.off < 0) { if (prog) quit(); flyBy(); }
     if (pilot && T.pow[1] > .9) { wake -= dt; let guard = 0; while (pilot && wake <= 0 && guard++ < 40) { const r = pilot.next(); if (r.done) { pilot = null; break; } wake += r.value; } }
     if (sh.cat > 0) { sh.cat -= dt; if (Math.random() < .7) { sh.line += 'ggghhh7y6666;;;lk'[Math.floor(Math.random() * 17)]; sh.caret = sh.line.length; S.key(); } if (sh.cat <= 0) { sh.line = ta.value = ''; sh.caret = 0; } dirty = true; }
     outAcc = Math.min(outAcc + dt * 46, 6); while (outAcc > 1 && sh.wait.length) { outAcc--; sh.log.push(sh.wait.shift()); if (sh.log.length > 200) sh.log.shift(); dirty = true; if (sound.on && !prog) sound.noise({ f: 3200, q: 2, d: .012, g: .02 }); }

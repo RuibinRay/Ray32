@@ -6,6 +6,7 @@
  */
 import { Stage, calm, CAP, warming } from '../engine/stage.js';
 import { room, start, el } from '../engine/frame.js';
+import { saveFile } from '../engine/save.js';
 import { context, Program, pass, texture, target, warm, GLSL } from '../engine/gl.js';
 import { clamp, lerp, damp, ease, smooth, rng, noise, hexLinear, Spring, TAU } from '../engine/math.js';
 import { wordPaths, GLYPHS } from '../glyphs.js';
@@ -177,9 +178,12 @@ start(async () => {
   const uCans = new Float32Array(8), place = () => ({ uSize: [S.w, S.h], uK: S.K, uLedge: S.ledge, uLamp: S.lamp });
 
   const fitWall = (w, h, pr) => {
-    const phone = (S.phone = w / h < .8), first = S.w !== w || S.h !== h, bare = document.documentElement.classList.contains('clean'), low = (S.low = w / h >= 1.25 && h <= 480 && !bare); /* low: a phone on its side */
-    S.w = w; S.h = h; S.bare = bare; S.K = phone ? .60 * Math.min(1.25, w / 390) : h / (bare ? 770 : low ? 760 : 900); S.canH = phone ? 92 : low ? 74 : clamp(h * .152, 96, 150); S.foot = phone ? h - 212 : h - (bare ? 34 : 80); S.ledge = S.foot - 7 * S.K; S.girth = S.canH * .159; S.lamp = phone ? [188 / S.K, 188 / S.K - 40, .86] : low ? [40, -120, 0] : [27, -150, 0];
-    const gap = phone ? Math.min(46, (w - 20) / 8) : low ? 44 : S.canH * .52, x0 = low ? Math.max(w / 2 - gap * 3.5, 204) : phone || bare ? w / 2 - gap * 3.5 : Math.max(w / 2 - gap * 3.5, 520); S.cans.length = 0; for (let i = 0; i < 8; i++) S.cans.push(x0 + i * gap); S.gap = gap;
+    /* half: a phone that shows only half of the page, there the cans are dots in the menu. low: a phone on its side. phone: the cans stand above the title. mid: a tablet or a small window, all eight squeeze in between the title and the edge */
+    const first = S.w !== w || S.h !== h, bare = document.documentElement.classList.contains('clean'), half = (S.half = w <= 540 && h <= 480 && !bare), low = (S.low = w / h >= 1.25 && h <= 480 && !bare && !half), phone = (S.phone = !half && (w / h < .8 || w <= 720 && !low && !bare)), mid = !phone && !half && !low && !bare && w <= 1100;
+    S.w = w; S.h = h; S.bare = bare; S.K = phone ? .60 * Math.min(1.25, w / 390) : half ? .44 : h / (bare ? 770 : low ? 760 : 900); S.canH = phone ? (w > 540 ? clamp(h * .12, 92, 136) : 92) : low ? 74 : Math.min(clamp(h * .152, 96, 150), mid ? (w - 306) / 4.16 : 150); S.foot = phone ? h - (w > 540 ? 218 : 212) : h - (bare ? 34 : half ? 92 : mid ? 98 : low ? 86 : 80); S.ledge = S.foot - 7 * S.K; S.girth = S.canH * .159;
+    /* the free part of the wall: from under the menu, or the lamp if it finds room there, down to the tops of the cans */
+    S.rim = half ? S.foot : S.foot - S.canH; const menu = half || w > 540 ? 112 : 158, lit = (S.lit = phone && S.rim - menu > 195); S.top = lit ? menu + 64 : menu; S.lamp = lit ? [(menu + 30) / S.K, (menu + 30) / S.K - 40, .86] : phone || half ? [-60, 240, .86] : low ? [40, -120, 0] : [27, -150, 0];
+    const gap = phone ? Math.min(w > 540 ? S.canH * .52 : 46, (w - 20) / 8) : low ? 44 : S.canH * .52, x0 = half ? -999 : low ? Math.max(w / 2 - gap * 3.5, 204) : phone || bare ? w / 2 - gap * 3.5 : mid ? clamp((w > 860 ? w - 430 : w / 2) - gap * 3.5, 290 + gap / 2, w - 16 - gap * 7.5) : Math.min(Math.max(w / 2 - gap * 3.5, 520), w - 180 - gap * 7.5); S.cans.length = 0; for (let i = 0; i < 8; i++) S.cans.push(half ? x0 : x0 + i * gap); S.gap = gap;
     /* the wall is baked at the size of the canvas; the paint keeps its own size and survives */
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; if (wall) for (const t of wall) t.free();
     const hgt = target(gl, W, H), slope = target(gl, W, H, { format: 'rg16f' }), alb = target(gl, W, H, { format: 'rgba8' }); pass(gl, F.WALL_H, { ...place(), uRes: [W, H], uWord: stencil, uFive: 5, uThree: 3 }, hgt); pass(gl, F.WALL_S, { uH: hgt, uRes: [W, H], uStep: 2 / (pr * S.K) }, slope); pass(gl, F.WALL_A, { ...place(), uRes: [W, H], uH: hgt, uWord: stencil }, alb); hgt.free(); wall = [slope, alb];
@@ -232,30 +236,31 @@ start(async () => {
     pass(gl, F.VIEW, { ...place(), uRes: R, uSlope: slope, uAlbedo: alb, uPaint: paint, uCoats: coat, uCardInk: card.ink, uStencil: stencil, uCard: [0, 0, 0, 0], uHaze: [0, 0, 1, 0], uHand: [0, 0, 1, 0], uLift: [1, 0, 0, 1], uPx: S.ps, uWipe: -1e5, uFixture: 0, uT: 0, uMoth: new Float32Array(12), uCans: new Float32Array(8), uFoot: S.foot, uGirth: 1 }, t);
     const px = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.readPixels(0, paint.h - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const k of [t, slope, alb, hg]) k.free();
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); g.putImageData(im, 0, 0);
-    c.toBlob((b) => { const u = URL.createObjectURL(b); el('a', { href: u, download: 'ray-wall.png' }).click(); URL.revokeObjectURL(u); }, 'image/png');
+    c.toBlob((b) => saveFile(b, 'ray-wall.png'), 'image/png');
   }
 
   /* ---- controls: the cans are buttons */
   const hand = { can: 5, cap: 1, x: 0, y: 0, a: .42, press: 0, in: 1, far: 1, on: 0, flow: 0 };
   const row = CANS.map((c, i) => el('button', { type: 'button', className: 'can', title: c.name, 'aria-label': c.name + ' paint', ariaPressed: 'false', onclick: () => take(i) }));
+  row.forEach((b, i) => b.style.setProperty('--c', CANS[i].c));   // where there is no room for cans, a dot of this colour
   const caps = CAPS.map((c, i) => el('button', { type: 'button', className: 'chip', ariaPressed: 'false', onclick: () => fit(i) }, c.name));
   const mask = el('button', { type: 'button', className: 'chip', ariaPressed: 'false', onclick: () => hold(!card.on) }, 'Stencil'), undo = el('button', { type: 'button', className: 'chip', disabled: true, onclick: back }, 'Undo');
   const wash = el('button', { type: 'button', className: 'chip', onclick: () => { if (!wipe.go) { snap(); clean(); } } }, 'Buff it'), keep = el('button', { type: 'button', className: 'chip', onclick: save }, 'Save');
   ui.className = 'wall-ui'; ui.append(el('div', { className: 'cans', role: 'group', 'aria-label': 'Paint' }, row), el('div', { className: 'dock wall-dock' }, el('div', { className: 'set', role: 'group', 'aria-label': 'Cap' }, caps), el('div', { className: 'set' }, mask, undo, wash, keep)));
-  function seat() { row.forEach((b, i) => Object.assign(b.style, { left: S.cans[i] - S.gap / 2 + 'px', top: S.foot - S.canH * 1.04 + 'px', width: S.gap + 'px', height: S.canH * 1.08 + 'px' })); }
+  function seat() { row.forEach((b, i) => Object.assign(b.style, S.half ? { left: '', top: '', width: '', height: '' } : { left: S.cans[i] - S.gap / 2 + 'px', top: S.foot - S.canH * 1.04 + 'px', width: S.gap + 'px', height: S.canH * 1.08 + 'px' })); }
   const show = () => { row.forEach((b, i) => b.setAttribute('aria-pressed', i === hand.can)); caps.forEach((b, i) => b.setAttribute('aria-pressed', i === hand.cap)); mask.setAttribute('aria-pressed', card.on); };
   const rattle = () => { for (let i = 0; i < 5; i++) sound.noise({ f: 2600 + (i % 2) * 900, q: 5, d: .035, g: .16, when: (sound.ctx?.currentTime || 0) + i * .075 }); };
   function take(i, quiet) { if (i !== hand.can) { hand.can = i; hand.in = 0; if (!quiet) rattle(); } show(); }
   function fit(i, quiet) { hand.cap = i; if (!quiet) sound.tone({ f: 900, to: 500, d: .04, g: .12, type: 'square' }); show(); }
-  function hold(on) { card.on = on; if (on) { blank(card.ink); const w = S.low ? 2 * (S.foot - S.canH - 58) : Math.min(S.phone ? S.w - 28 : S.w * .56, 860 * S.K / (S.phone ? .6 : 1)); card.w = w; card.h = w / 2; card.x = S.low ? Math.max((S.w - w) / 2, 186) : (S.w - w) / 2; card.y = pilot.cy() - card.h / 2; card.z.x = 1; card.z.to = 0; hint('Spray through it, then lift it off.'); } else { card.z.to = 1; hint('Hold to spray. Hold still and it drips.'); } sound.noise({ f: on ? 700 : 1500, to: on ? 300 : 2600, d: .16, g: .12, type: 'lowpass' }); show(); }
+  function hold(on) { card.on = on; if (on) { blank(card.ink); const w = S.low ? 2 * (S.rim - 58) : S.phone || S.half ? Math.min(S.w - 28, 2 * (S.rim - S.top + 22)) : Math.min(S.w * .56, 860 * S.K); card.w = w; card.h = w / 2; card.x = S.low ? Math.max((S.w - w) / 2, 186) : (S.w - w) / 2; card.y = pilot.cy() - card.h / 2; card.z.x = 1; card.z.to = 0; hint('Spray through it, then lift it off.'); } else { card.z.to = 1; hint('Hold to spray. Hold still and it drips.'); } sound.noise({ f: on ? 700 : 1500, to: on ? 300 : 2600, d: .16, g: .12, type: 'lowpass' }); show(); }
   addEventListener('keydown', (e) => { if (e.target.closest('input,textarea') || e.altKey) return; const n = +e.key; if (n >= 1 && n <= 8) { hands(); take(n - 1); } else if (/^[zZ]$/.test(e.key)) { hands(); back(); } });
 
   /* ---- the autopilot: one piece, start to finish, in under six seconds */
   const pilot = {
     t: 0, n: 0, rest: 0, plan: null, i: 0, s: 0, x: 0, y: 0, on: false, was: false,
-    cy: () => (S.phone ? (222 + S.foot - S.canH) / 2 : S.low ? (50 + S.foot - S.canH) / 2 : document.documentElement.classList.contains('clean') ? S.h * .44 : (104 + S.foot - S.canH) / 2 + 4 * S.K),
+    cy: () => (S.phone || S.half ? (S.top + S.rim) / 2 : S.low ? (50 + S.rim) / 2 : document.documentElement.classList.contains('clean') ? S.h * .44 : (104 + S.rim) / 2 + 4 * S.K),
     make() {
-      const look = LOOKS[this.n % LOOKS.length], W = S.phone ? S.w - 44 : S.low ? (S.foot - S.canH - 70) * 2.38 : Math.min(S.w * (S.bare ? .70 : .56), 860 * S.K), k = W / 243, X0 = S.low ? Math.max(S.w / 2 - W / 2, 186) : S.w / 2 - W / 2, Y0 = this.cy() - 51 * k, plan = [], g = document.createElement('canvas').getContext('2d');
+      const look = LOOKS[this.n % LOOKS.length], W = S.phone || S.half ? Math.min(S.w > 540 ? S.w * .86 : S.w - 44, (S.rim - S.top + (S.lit ? 22 : 4)) * 2.38) : S.low ? (S.rim - 70) * 2.38 : Math.min(S.w * (S.bare ? .70 : S.w <= 860 ? .8 : .56), 860 * S.K), k = W / 243, X0 = S.low ? Math.max(S.w / 2 - W / 2, 186) : S.w / 2 - W / 2, Y0 = this.cy() - 51 * k, plan = [], g = document.createElement('canvas').getContext('2d');
       const letter = (L) => { const c = Math.cos(L.a), s = Math.sin(L.a), w = GLYPHS[L.ch].w, d = GLYPHS[L.ch].d, shape = new Path2D(d); return { front: L.front, d, m: ([x, y]) => { const u = (x - w / 2) * L.k, v = (y - 50) * L.k; return [X0 + (L.x + w / 2 + c * u - s * v) * k, Y0 + (50 + L.y + s * u + c * v) * k]; }, has: (X, Y) => { const a = (X - X0) / k - L.x - w / 2, b = (Y - Y0) / k - 50 - L.y; return g.isPointInPath(shape, (c * a + s * b) / L.k + w / 2, (c * b - s * a) / L.k + 50); } }; };
       const S1 = LETTERS.map(letter), top = S1.find((q) => q.front), shift = (dx, dy) => ([x, y]) => [x + dx * k, y + dy * k];
       /* the A stands in front: strokes of the others stop where it covers them */
@@ -317,7 +322,7 @@ start(async () => {
     if (wipe.go) { wipe.x += dt * S.w * 1.25; if (wipe.x > S.w + 90) { if (wipe.x < S.w * 5) { blank(paint); blank(coat); G.wet.fill(0); } wipe.go = wipe.x < S.w + 700 * S.K; if (!wipe.go) wipe.x = -1e5; } }
 
     /* the can in the hand */
-    const seen = P.auto ? !calm() && pilot.rest <= 0 && pilot.t < 6.6 : P.type === 'mouse' ? P.inside : P.down || P.idle < 1.2; hand.on = damp(hand.on, seen && hand.ty < S.foot - S.canH * .2 ? 1 : 0, 14, dt); hand.in = Math.min(1, hand.in + dt * 5); hand.press = damp(hand.press, press ? 1 : 0, 30, dt);
+    const seen = P.auto ? !calm() && pilot.rest <= 0 && pilot.t < 6.6 : P.type === 'mouse' ? P.inside : P.down || P.idle < 1.2; hand.on = damp(hand.on, seen && hand.ty < (S.half ? S.foot - 8 : S.foot - S.canH * .2) ? 1 : 0, 14, dt); hand.in = Math.min(1, hand.in + dt * 5); hand.press = damp(hand.press, press ? 1 : 0, 30, dt);
     const k = 1 - Math.exp(-dt * 34), ox = hand.x; hand.x += (hand.tx - hand.x) * k; hand.y += (hand.ty - hand.y) * k; const vx = (hand.x - ox) / dt / S.K; hand.a = damp(hand.a, clamp(-.42 - vx * .00016, -.72, -.10), 9, dt);
     hiss.level(press ? .055 + .03 * CAPS[hand.cap].r / 50 : 0); hiss.freq(2600 + Math.min(3400, Math.hypot(P.vx, P.vy) * 1.6)); stage.canvas.style.cursor = 'none';
     const zz = card.z.step(dt); card.alpha = damp(card.alpha, card.on ? 1 : 0, card.on ? 16 : 9, dt);
@@ -329,7 +334,7 @@ start(async () => {
     pass(gl, F.VIEW, { ...common, uSlope: wall[0], uAlbedo: wall[1], uPaint: paint, uCoats: coat, uCardInk: card.ink, uStencil: stencil, uCard: [card.x + zz * S.w * .03, card.y - zz * 130 * S.K, cw, card.h], uLift: [zz, card.alpha, ...dir], uPx: Math.max(1, W / paint.w), uWipe: wipe.x, uT: air, uFixture: 1, uMoth: moths,
       uHaze: [hand.x, hand.y, CAPS[hand.cap].r * S.K * 2.3 * far + 14 * S.K, press ? .5 * hand.press : .5 * hand.press * hand.press], uHazeInk: c.lin, uHand: [hand.x, hand.y, .7 + .5 * far, hand.on], uCans, uFoot: S.foot, uGirth: S.girth });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(vao); gl.viewport(0, 0, W, H); F.CAN.use().set({ ...common, uTag: tag });
-    for (let i = 0; i < 8; i++) { const away = i === hand.can ? hand.on : 0; if (away > .98) continue; const q = CANS[i]; F.CAN.set({ uPose: [S.cans[i], S.foot - away * 60 * S.K, S.canH, 0], uPivot: 0, uFrom: .022, uInk: q.lin, uMetal: q.metal, uTip: CAPS[1].tip, uPress: 0, uTurn: i * .013 - .02, uAlpha: 1 - away }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    for (let i = 0; i < 8; i++) { const away = i === hand.can ? hand.on : 0; if (away > .98 || S.half) continue; const q = CANS[i]; F.CAN.set({ uPose: [S.cans[i], S.foot - away * 60 * S.K, S.canH, 0], uPivot: 0, uFrom: .022, uInk: q.lin, uMetal: q.metal, uTip: CAPS[1].tip, uPress: 0, uTurn: i * .013 - .02, uAlpha: 1 - away }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     if (hand.on > .01) { F.CAN.set({ uPose: [hand.x + (1 - rise) * 40 * S.K, hand.y + (1 - rise) * 130 * S.K, size, hand.a], uPivot: .957, uFrom: .006, uInk: c.lin, uMetal: c.metal, uTip: CAPS[hand.cap].tip, uPress: hand.press, uTurn: .05 + (hand.x / S.w - .5) * .10, uAlpha: hand.on * smooth(0, .5, hand.in) }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     gl.disable(gl.BLEND);
   });

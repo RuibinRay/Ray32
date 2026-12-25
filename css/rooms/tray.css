@@ -1,5 +1,7 @@
 /* TRAY: the cards lie on the stage, the switch is the only control on the page. */
 .room #ui{inset:0;pointer-events:none}
+/* after dark the first view is the town at night (.late, set in the head): its colours from the first paint on, until the room sets its own */
+.late .room[data-room=tray]:not(.lit){--bg:#141a38 !important;--ink:#fff}
 .ty-load{position:absolute;left:50%;top:46%;width:min(20rem,70vw);transform:translate(-50%,-50%);transition:opacity .4s,visibility 0s .4s}
 .ty-load.gone{opacity:0;visibility:hidden}
 .ty-load p{margin:0 0 .7rem;font-size:1.05rem;font-weight:560;display:flex;justify-content:space-between}
@@ -18,6 +20,7 @@
 .ty-card .go{display:flex;align-items:center;gap:6px;padding-top:8px;font-weight:620;color:#1a1714}
 .ty-card::after{content:"";display:block;height:14px}
 .ty-card{translate:0 calc(-100% + 6px);opacity:0;transition:opacity .18s,translate .35s var(--out)}
+:root:not(.cap) body:not(.lit) .ty-card{opacity:.01} /* its shadow is painted once behind the first view, not in the middle of the trip */
 .ty-card[data-on=true]{opacity:1;translate:0 -100%}
 .ty-card[data-on=true][href]{pointer-events:auto}
 @media (hover:hover){.ty-card[data-on=true][href]{pointer-events:none}}
@@ -32,3 +35,16 @@
 .ty-list>*{position:absolute;inset:0;overflow:hidden;opacity:0;padding:0;border:0}
 
 @media (max-width:720px){.ty-veil{background:linear-gradient(to top,var(--bg) 170px,transparent 262px),linear-gradient(var(--bg) 62px,transparent 150px)}.ty-dock{top:70px;bottom:auto}.ty-card{width:236px;margin-left:-118px}}
+/* a phone held sideways: the town has the middle, the switch stands on the right under the menu, a card says only the name */
+@media (min-width:541px) and (max-height:480px){
+  .ty-dock{left:auto;right:var(--side);top:50px;bottom:auto;transform:none}
+  .ty-veil{background:radial-gradient(320px 200px at 0 100%,var(--bg) 52%,transparent),radial-gradient(250px 150px at 100% 100%,var(--bg) 44%,transparent),radial-gradient(300px 170px at 100% 0,var(--bg) 52%,transparent),linear-gradient(var(--bg) 26px,transparent 72px)}
+  .ty-card{width:max-content;margin-left:0;translate:-50% calc(-100% + 6px)}.ty-card[data-on=true]{translate:-50% -100%}
+  .ty-card strong{padding-top:9px;font-size:1.05rem}.ty-card span{display:none}.ty-card .go{display:flex;padding-top:2px}.ty-card .go[hidden]{display:none}.ty-card::after{height:9px}
+}
+/* for browsers that cannot mix colours yet: iPhones before iOS 16.2, Safari 15 on a Mac */
+@supports not (color: color-mix(in oklab, red, red)) {
+  .ty-load .rails { background: rgb(127 127 127 / .35); }
+  .ty-dock { box-shadow: inset 0 0 0 1.5px rgb(127 127 127 / .6); }
+}
+@media (max-width: 540px) and (max-height: 480px) { .ty-veil { background: linear-gradient(to top, var(--bg) 30px, transparent 96px), linear-gradient(var(--bg) 40px, transparent 112px); } }   /* half a phone */

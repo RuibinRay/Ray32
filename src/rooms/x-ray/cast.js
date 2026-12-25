@@ -3,6 +3,7 @@
  */
 import { THREE } from '../../engine/three.js';
 import { GLSL } from '../../engine/gl.js';
+import { unpack } from '../../engine/older.js';
 
 export const EYE = { x: 0.315, y: 0.02, z: 0.665, r: 0.205 };
 export const PEOPLE = [
@@ -14,7 +15,7 @@ export const PEOPLE = [
 
 export async function load(id) {
   const [meta, res] = await Promise.all([fetch(`../assets/x-ray/${id}.json`).then((r) => r.json()), fetch(`../assets/x-ray/${id}.bin`)]); if (!res.ok) throw new Error('missing ' + id);
-  const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), out = {};
+  const { buffer: buf } = await unpack(res, 'gzip'), out = {};
   for (const [name, m] of Object.entries(meta)) {
     const n = m.n, dp = new Uint16Array(buf, m.at, n * 3), di = new Uint16Array(buf, m.at + n * 6, m.t), dn = new Int8Array(buf, m.at + n * 6 + m.t * 2, n * 3), da = new Uint8Array(buf, m.at + n * 9 + m.t * 2, n * 2);
     const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), ao = new Uint8Array(n * 4), idx = new Uint16Array(m.t);

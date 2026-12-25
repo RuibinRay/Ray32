@@ -3,12 +3,13 @@
  * crease is where real foil would put it. They pop into paper that falls the way paper falls. The words on the
  * wall are ordinary words and links: the room is painted behind them, and everything that flies is drawn in front. */
 import { Stage, CAP, calm, store, params } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
+import { room, start, el, notch } from '../engine/frame.js';
 import { context, Program, pass, target, warm, GLSL } from '../engine/gl.js';
 import { TAU, clamp, lerp, damp, smooth, noise, toSRGB, roomColor, rng } from '../engine/math.js';
 import { ROOMS, N } from '../data.js';
 import { layout } from '../glyphs.js';
 import { goIn } from '../engine/reel.js';
+import { unpack } from '../engine/older.js';
 
 const WORD = 'HOORAY', FAR = 16, AIR = 3.1, STAGE = 0.34;       // distance of the eye, how far the balloons hang from the wall, how full the half full one is
 const FOIL = [[0.95, 0.025, 0.065], [1, 0.19, 0.010], [1, 0.52, 0.030], [0.020, 0.60, 0.17], [0.03, 0.19, 1], [0.60, 0.030, 0.92]];
@@ -116,7 +117,7 @@ const BAND_FS = AROUND + `in vec3 vP, vN; in vec4 vC; void main(){ vec3 V = norm
 function rim(x, y, deep, K) { const out = new Map(); for (let a = 0; a < 28; a++) { const c = Math.cos(a / 28 * TAU), s = Math.sin(a / 28 * TAU); let best = 0, far = -1e9; for (let i = 0; i < x.length; i++) if (deep[i] > -12 && x[i] * c + y[i] * s > far) { far = x[i] * c + y[i] * s; best = i; } out.set(best, [x[best] * K, y[best] * K]); } return Float32Array.from([...out.values()].flat()); }
 async function balloons() {
   const zip = await fetch('../assets/hooray/foil.bin'); if (!zip.ok) throw new Error('missing balloons');
-  const all = new Uint8Array(await new Response(zip.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), len = new DataView(all.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + len))); let at = 4 + len;
+  const all = await unpack(zip, 'gzip'), len = new DataView(all.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + len))); let at = 4 + len;
   const read = (n) => { const out = new Int32Array(n); let v = 0; for (let i = 0; i < n; i++) { const c = all[at + i] | all[at + n + i] << 8; v += c & 1 ? -(c + 1) / 2 : c / 2; out[i] = v = v << 16 >> 16; } at += n * 2; return out; };
   for (const b of head) {
     const { n, tris } = b, [fx, fy, hx, hy, hz, gx, gy, gz] = Array.from({ length: 8 }, () => read(n)), open = read(n), deep = read(n), ix = Uint16Array.from(read(tris * 3)), K = 1 / 350, V = new Float32Array(n * 16);
@@ -150,7 +151,7 @@ start(async () => {
   const { hint, sound } = room(), host = document.getElementById('stage'), film = params.has('clean');
   const stage = new Stage({ dpr: 2, budget: 3.4, min: 0.4 }), P = stage.pointer, back = stage.canvas.getContext('2d'), air = el('canvas', { className: 'air', width: stage.canvas.width, height: stage.canvas.height }), gl = context(air, { alpha: true, antialias: true, premultipliedAlpha: true }), r = rng(31);
   stage.canvas.setAttribute('role', 'img'); stage.canvas.setAttribute('aria-label', 'Six foil balloons that spell HOORAY under the ceiling of a pink room. Click one to pop it.'); air.setAttribute('aria-hidden', 'true');
-  const wall = el('section', { className: 'mural', html: wording(stage.w < 720, film) }); let reel = null; wall.setAttribute('aria-label', 'What you have seen'); wall.hidden = film; host.append(wall, air);
+  const wall = el('section', { className: 'mural', html: wording(stage.w < 720, film) }); let reel = null; wall.setAttribute('aria-label', 'What you have seen'); wall.hidden = film; wall.style.visibility = 'hidden'; host.append(wall, air);   // the sentence has no place yet: it comes with the balloons
   const kit = await balloons();
 
   const slow = stage.w < 720, MAX = slow ? 4200 : 11000, HEAP = 0.017, G = { walls: [WALLS], foil: [FOIL_FS, FOIL_VS], cast: [CAST_FS, CAST_VS], blur: [BLUR], onWall: [WALL_FS, FLAT_VS], onLid: [LID_FS, FLAT_VS], onFloor: [HEAP_FS, FLAT_VS], paper: [PAPER_FS, PAPER_VS], shade: [NONE, PAPER_VS.replace('p = vec3(p.x', 'p = max(1.1 - (iP.y - uFloor) * .42, 0.) * vec3(p.x').replace('uniform mat4 uVP;', 'uniform mat4 uVP; uniform float uFloor;')], band: [BAND_FS, BAND_VS] }; for (const j in G) G[j] = new Program(gl, ...G[j]);
@@ -176,7 +177,8 @@ start(async () => {
     S.keep = [label && [-S.half - 9, small && S.tall ? S.half + 9 : (label.right + 26) * k - S.half, Y(label.top - (small ? 4 : 10)), 1], onward && [(onward.left - 26) * k - S.half, S.half + 9, Y(onward.top - 14), -1]].filter(Boolean); S.deep = label ? FAR * (1 - (S.up[1] - eye0[1]) / Math.min(S.up[1] - eye0[1], Y(label.top - 4) - eye0[1])) : 9;
     S.move?.(S.up[1] - floor0);
     /* the text takes the largest size that fits between the balloons and the label */
-    if (small !== S.small) { S.small = small; wall.innerHTML = wording(small, film, reel); } const side = small && !S.tall && label ? label.right + 30 : 0, from = under + (S.tall ? 26 : Math.max(small ? 30 : 40, S.cap * near / k * 0.27)), room = (small ? (5 - S.up[1]) / k : end) - (small ? 12 : 0) - from, W = side ? Math.min(w - side - 18, 520) : Math.min(w - 36, S.tall ? 620 : Math.max(1270, w * 0.78)); wall.style.width = W + 'px'; wall.style.left = (side || (w - W) / 2) + 'px';   // on a phone held sideways the words stand beside the label
+    if (small !== S.small) { S.small = small; wall.innerHTML = wording(small, film, reel); } const side = small && !S.tall && label ? label.right + 30 : 0, from = under + (S.tall ? 26 : Math.max(small ? 30 : 40, S.cap * near / k * 0.27)), ends = side && onward ? Math.min((5 - S.up[1]) / k - 12, onward.top - 5) : small ? (5 - S.up[1]) / k - 12 : end, room = ends - from, W = side ? Math.min(w - side - 18 - notch(), 520) : Math.min(w - 36, S.tall ? 620 : Math.max(1270, w * 0.78)); wall.style.width = W + 'px'; wall.style.left = (side || (w - W) / 2) + 'px';   // on a phone held sideways the words stand beside the label
+    wall.hidden = film || (w <= 540 && h < 480);   // half a phone, a second app has the rest: no wall left to write on
     let lo = 9, hi = small ? 21 : clamp(h * 0.029, 24, 38); for (let n = 0; n < 7; n++) { const m = (lo + hi) / 2; wall.style.setProperty('--cap', m + 'px'); if (wall.offsetHeight > room) hi = m; else lo = m; } wall.style.setProperty('--cap', lo.toFixed(2) + 'px'); const down = from + Math.max(0, room - wall.offsetHeight) * (S.tall ? 0.42 : 0.85); wall.style.top = down + 'px'; dirty = true;
     /* the ribbons end above the words, so that they can be read */
     S.hang = film || S.tall ? 0.040 : clamp((down + lo * 0.3 - under - 6) * k / near / S.cap / 14, 0.026, 0.040);
@@ -315,14 +317,16 @@ start(async () => {
   const over6 = () => { let hit = null, near = 1e9; for (const b of fly) { if (!b.live || b.fill < 0.3) continue; for (let o = 0; o < b.at.length; o += 4) { const x = b.p[0] + b.at[o], y = b.p[1] + b.at[o + 1], z = b.p[2] + b.at[o + 2]; if (off(x, y, z) < (b.at[o + 3] * 1.18 + 0.03) ** 2 && FAR - z < near) { near = FAR - z; hit = b; } } } return hit; };
   /* the names are doors, but somebody who is busy popping things does not want to leave: a quick click on a name is a click on the wall */
   let door = null, since = -9, fun = -9, touch = false; wall.addEventListener('pointerover', (e) => { const a = e.target.closest('a'); if (a !== door) { door = a; since = stage.t; } }); wall.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; });
-  wall.addEventListener('click', (e) => { if (e.target.closest('[data-pop]')) return popAll(); if (e.target.closest('[data-film]')) { reel.showModal(); stage.paused = true; reel.querySelector('video').play().catch(() => {}); return; } if (!e.detail || e.ctrlKey || e.metaKey || e.shiftKey || !e.target.closest('a')) return; if (stage.t - fun < 1.2 || (!touch && stage.t - since < 0.25)) { e.preventDefault(); fun = stage.t; bang(point(AIR + 1.3)); } });
+  wall.addEventListener('click', (e) => { if (e.target.closest('[data-pop]')) return popAll(); if (e.target.closest('[data-film]')) { rightCut(); reel.showModal(); stage.paused = true; reel.querySelector('video').play().catch(() => {}); return; } if (!e.detail || e.ctrlKey || e.metaKey || e.shiftKey || !e.target.closest('a')) return; if (stage.t - fun < 1.2 || (!touch && stage.t - since < 0.25)) { e.preventDefault(); fun = stage.t; bang(point(AIR + 1.3)); } });
   /* the trailer gets its place in the sentence as soon as the file exists; the party holds its breath while it runs */
   const premiere = (src, poster) => {
     const show = el('video', { controls: true, playsInline: true, preload: 'none', poster, src }), shut = el('button', { type: 'button', className: 'btn', textContent: 'Close', onclick: () => reel.close() });
     const screen = el('div', { className: 'screen' }, show); goIn(show, screen, innerHeight > innerWidth, ROOMS[0].id + '.html');
-    reel = el('dialog', { className: 'reel' }, screen, shut); reel.setAttribute('aria-label', 'The trailer'); reel.addEventListener('keydown', (e) => e.stopPropagation()); reel.addEventListener('close', () => { show.pause(); stage.paused = false; }); reel.addEventListener('click', (e) => { if (e.target === reel) reel.close(); }); document.body.append(reel); wall.innerHTML = wording(S.small, film, reel); arrange(stage.w, stage.h);
+    reel = el('dialog', { className: 'reel' }, screen, shut); reel.setAttribute('aria-label', 'The trailer'); reel.addEventListener('keydown', (e) => e.stopPropagation()); reel.addEventListener('close', () => { show.pause(); stage.paused = false; }); reel.addEventListener('click', (e) => { if (e.target === reel) reel.close(); }); document.body.append(reel); if (!wall.querySelector('[data-film]')) { wall.innerHTML = wording(S.small, film, reel); arrange(stage.w, stage.h); }
   };
-  if (!film) fetch('../assets/trailer.mp4', { method: 'HEAD' }).then((a) => { if (a.ok) { const up = innerHeight > innerWidth ? '-tall' : ''; premiere(`../assets/trailer${up}.mp4`, `../assets/trailer${up}.jpg`); reel.classList.toggle('tall', !!up); } }).catch(() => {});
+  /* the upright film for an upright window. Whoever turns the phone before opening it gets the other one */
+  const rightCut = () => { const up = innerHeight > innerWidth, s = up ? '-tall' : ''; if (reel && (reel.classList.contains('tall') === up || reel.querySelector('video').played.length)) return; reel?.remove(); premiere(`../assets/trailer${s}.mp4`, `../assets/trailer${s}.jpg`); reel.classList.toggle('tall', up); };
+  if (!film) fetch('../assets/trailer.mp4', { method: 'HEAD' }).then((a) => { if (a.ok) rightCut(); }).catch(() => {});
   addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const b = fly.find((q) => q.live && q.fill > 0.3 && q.ch === e.key.toUpperCase()); if (b) { typed = stage.t; pop(b, b.p); } });
   addEventListener('pageshow', (e) => { if (e.persisted) { wall.innerHTML = wording(S.small, film, reel); arrange(stage.w, stage.h); } });
 
@@ -346,6 +350,7 @@ start(async () => {
   await warm(); for (const j of ['paper', 'onFloor']) G[j].u.uShadow.unit = 14; const shadeTex = { tex: shadow };
 
   stage.run((dt, t) => {
+    if (wall.style.visibility) { wall.style.visibility = ''; if (!CAP && !calm()) for (const n of [wall, air]) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }); }
     if (!calm() && (P.inside || P.auto)) { eye[0] = damp(eye[0], P.nx * 0.75, 2.5, dt); eye[1] = damp(eye[1], eye0[1] + P.ny * 0.30, 2.5, dt); } else { eye[0] = damp(eye[0], 0, 2, dt); eye[1] = damp(eye[1], eye0[1], 2, dt); } camera(); aim();
     if (P.pressed) { const b = over6(); fun = t; b ? pop(b, point(b.p[2])) : bang(point(AIR + 1.3)); } if (!P.auto) { const c = over6() ? 'pointer' : 'default'; if (c !== cursor) stage.canvas.style.cursor = cursor = c; }
     for (const b of fly) { if (!b.live && t > b.due) refill(b); if (b.live && b.fill < 1) b.fill = Math.min(1, b.fill + dt / (film ? 1.3 : 2.1)); }

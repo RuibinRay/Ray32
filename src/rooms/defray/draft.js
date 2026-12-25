@@ -8,6 +8,23 @@ const HAND = '"Nanum Pen Script", cursive';
 const LEAD = '46,48,54', RED = '#f0245a';
 const NS = 'http://www.w3.org/2000/svg';
 
+/** Points along one shape of a drawing, four apart at most. By sums, because the browser's own ruler (getPointAtLength) begins at the start again for every point: a third of a second for eleven drawings, more than one on a phone. */
+const along = (e) => {
+  const at = (k) => parseFloat(e.getAttribute(k)) || 0, pts = [], put = (a, b) => pts.push(a, b);
+  if (e.tagName === 'circle') { const r = at('r'), n = Math.max(7, Math.ceil(r * 1.5708)); for (let i = 0; i <= n; i++) put(at('cx') + Math.cos(i / n * 6.28318) * r, at('cy') + Math.sin(i / n * 6.28318) * r); return pts; }
+  const t = e.getAttribute('d').match(/[a-z]|-?\d*\.?\d+/gi), len = Math.hypot; let i = 0, k = '', x = 0, y = 0, X = 0, Y = 0; const num = () => +t[i++];
+  const line = (a, b) => { const n = Math.max(1, Math.ceil(len(a - x, b - y) / 4)); for (let j = 1; j <= n; j++) put(lerp(x, a, j / n), lerp(y, b, j / n)); x = a; y = b; };
+  const curve = (a, b, c, d, u, v) => { const n = Math.max(4, Math.ceil((len(a - x, b - y) + len(c - a, d - b) + len(u - c, v - d) + len(u - x, v - y)) / 8)); for (let j = 1; j <= n; j++) { const q = j / n, p = 1 - q; put(p * p * p * x + 3 * p * p * q * a + 3 * p * q * q * c + q * q * q * u, p * p * p * y + 3 * p * p * q * b + 3 * p * q * q * d + q * q * q * v); } x = u; y = v; };
+  while (i < t.length) {
+    if (/[a-z]/i.test(t[i])) k = t[i++];
+    if (k === 'M') { put(x = X = num(), y = Y = num()); k = 'L'; } else if (k === 'L') line(num(), num()); else if (k === 'H') line(num(), y); else if (k === 'V') line(x, num()); else if (k === 'C') curve(num(), num(), num(), num(), num(), num());
+    else if (k === 'Q') { const a = num(), b = num(), u = num(), v = num(); curve(lerp(x, a, 2 / 3), lerp(y, b, 2 / 3), lerp(u, a, 2 / 3), lerp(v, b, 2 / 3), u, v); }
+    else if (k === 'A') { const r = num(), wide = (i += 2, num()), turn = num(), u = num(), v = num(), dx = (x - u) / 2, dy = (y - v) / 2, f = Math.sqrt(Math.max(0, r * r / (dx * dx + dy * dy) - 1)) * (wide === turn ? -1 : 1), cx = f * dy + (x + u) / 2, cy = -f * dx + (y + v) / 2, a = Math.atan2(y - cy, x - cx); let b = Math.atan2(v - cy, u - cx); if (turn && b < a) b += 6.28318; if (!turn && b > a) b -= 6.28318; const n = Math.max(4, Math.ceil(Math.abs(b - a) * r / 4)); for (let j = 1; j <= n; j++) put(cx + Math.cos(lerp(a, b, j / n)) * r, cy + Math.sin(lerp(a, b, j / n)) * r); x = u; y = v; }      // of a circle
+    else if (k === 'Z') line(X, Y); else throw new Error('a drawing uses a letter the pencil does not know: ' + k);
+  }
+  return pts;
+};
+
 export class Draft {
   constructor(canvas) {
     this.canvas = canvas; this.c = canvas.getContext('2d'); this.art = new Map(); this.sprites = new Map(); this.tilt = 0; this.boil = 0;
@@ -24,8 +41,8 @@ export class Draft {
     const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('width', 100); s.setAttribute('height', 100); s.style.cssText = 'position:absolute;left:-999px;top:0';
     s.innerHTML = inner; document.body.append(s);
     const list = [...s.querySelectorAll('[ln]')].map((e) => {
-      const L = e.getTotalLength(), n = Math.max(7, Math.ceil(L / 4)), m = e.getCTM(), pts = [], css = getComputedStyle(e), rgb = (css.fill.match(/[\d.]+/g) || []).map(Number);
-      let x0 = 1e3, y0 = 1e3, x1 = -1e3, y1 = -1e3; for (let i = 0; i <= n; i++) { const q = e.getPointAtLength(L * i / n), x = q.x * m.a + q.y * m.c + m.e, y = q.x * m.b + q.y * m.d + m.f; pts.push(x, y); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      const m = e.getCTM(), raw = along(e), pts = [], css = getComputedStyle(e), rgb = (css.fill.match(/[\d.]+/g) || []).map(Number);
+      let x0 = 1e3, y0 = 1e3, x1 = -1e3, y1 = -1e3; for (let i = 0; i < raw.length; i += 2) { const x = raw[i] * m.a + raw[i + 1] * m.c + m.e, y = raw[i] * m.b + raw[i + 1] * m.d + m.f; pts.push(x, y); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
       const filled = css.fill !== 'none', sw = parseFloat(css.strokeWidth) || 0; return { pts, filled, dark: filled && rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11 < 80, wide: !filled && sw > 5 ? sw : 0, box: [x0, y0, x1 - x0, y1 - y0] };
     });
     s.remove(); this.art.set(key, list); return list;

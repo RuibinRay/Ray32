@@ -108,8 +108,8 @@ function paper(ctx) {
   return (tooth = ctx.createPattern(c, 'repeat'));
 }
 
-/** Draw the sketch as far as p. ctx is in CSS pixels, k is how big the drawing is (1 on a laptop), near pulls the height line in on a phone. */
-export function pencil(ctx, v, p, k, alpha, near) {
+/** Draw the sketch as far as p. ctx is in CSS pixels, k is how big the drawing is (1 on a laptop), near pulls the height line in on a phone, tiny leaves out the number under the foot: that is where the words stand on a very small one. */
+export function pencil(ctx, v, p, k, alpha, near, tiny) {
   if (alpha <= 0) return;
   ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
   for (const s of T) {
@@ -132,7 +132,7 @@ export function pencil(ctx, v, p, k, alpha, near) {
   // the numbers
   ctx.strokeStyle = INK; ctx.lineCap = 'round';
   for (const [txt, at, t, ax, ay, slant] of WRITE) {
-    const q = clamp((p - t) / .05); if (q <= 0) continue;
+    const q = clamp((p - t) / .05); if (q <= 0 || (tiny && t === .95)) continue;
     v.at(ax === -1 ? at[0] + near : at[0], at[1], at[2]); const sz = Math.max(.72, k) * 1.02, adv = 9.6 * sz, W = txt.length * adv; const x0 = v.x + ax * W + (ax === -1 ? -8 * k : 0), y0 = v.y + ay * 14 * sz;
     ctx.globalAlpha = alpha * .82; ctx.lineWidth = 1.25 * Math.max(.8, k);
     [...txt].forEach((ch, i) => { if (i / txt.length > q) return; for (const g of HAND[ch] || []) { ctx.beginPath(); g.forEach(([gx, gy], j) => { const X1 = x0 + i * adv + gx * sz * .8 + gy * .14 * sz, Y1 = y0 - gy * sz * .92 + slant * (i * adv) + noise(i * 3.1, j * .9) * .7; ctx[j ? 'lineTo' : 'moveTo'](X1, Y1); }); ctx.stroke(); } });

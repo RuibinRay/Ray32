@@ -1,9 +1,13 @@
 /* Draws the vector and halftone artwork of the eight RESPRAY pages into assets/respray/. The perfume bottle and the gun come from respray-bottle.py and respray-gun.py. */
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/* Black becomes see-through (a tRNS chunk). These pictures are masks, and older browsers cut a mask by transparency only, never by brightness */
+const clear = (f) => { const b = fs.readFileSync(f), i = b.indexOf('IDAT') - 4, c = Buffer.from([0, 0, 0, 2, 0x74, 0x52, 0x4e, 0x53, 0, 0, 0, 0, 0, 0]); c.writeUInt32BE(zlib.crc32(c.subarray(4, 10)), 10); fs.writeFileSync(f, Buffer.concat([b.subarray(0, i), c, b.subarray(i)])); };
 
 /* ---- the Swiss poster: rings of a loudspeaker, cut on a grid */
 await (async () => {
@@ -92,7 +96,7 @@ for (const id of ['holdfast', 'horae', 'racimo', 'kalypt', 'fragua', 'longhand',
   const r = spawnSync('ffmpeg', ['-v', 'error', '-i', OUT + `w-${id}.webp`, '-vf', `scale=${N}:${H},format=gray,normalize=smoothing=0:strength=.85`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 26 }), g = r.stdout, out = Buffer.alloc(N * H), P = 8.2, q = Math.SQRT1_2;
   const lift = { fragua: 0.6, 'rica-beef': 0.46, kalypt: 0.5, holdfast: 0.44, horae: 0.8, longhand: 0.5, 'hola-ola': 0.8, racimo: 0.5 }[id];
   for (let y = 0; y < H; y++) for (let x = 0; x < N; x++) { const a = (x * q + y * q) / P * 6.2832, b = (x * q - y * q) / P * 6.2832, scr = 0.5 + 0.25 * (Math.cos(a) + Math.cos(b)), v = Math.pow(g[y * N + x] / 255, lift), k = Math.min(1, Math.max(0, (scr * 0.94 + 0.03 - v) * 5 + 0.5)); out[y * N + x] = k > 0.5 ? 255 : 0; }
-  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${N}x${H}`, '-i', '-', '-pix_fmt', 'monob', '-c:v', 'png', '-pred', 'none', '-compression_level', '100', OUT + `h-${id}.png`], { input: out });
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${N}x${H}`, '-i', '-', '-pix_fmt', 'monob', '-c:v', 'png', '-pred', 'none', '-compression_level', '100', OUT + `h-${id}.png`], { input: out }); clear(OUT + `h-${id}.png`);
 }
 console.log(''); (fs.readdirSync(OUT).map((f) => f + ' ' + (fs.statSync(OUT + f).size / 1024).toFixed(0)).join('  '));
 

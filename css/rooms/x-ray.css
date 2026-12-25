@@ -1,8 +1,13 @@
-.ninja-dock { left: 50%; width: max-content; max-width: calc(100vw - 2 * var(--edge)); bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); }
-.ninja-dock .btn { background: var(--bg); color: var(--ink); }
+.ninja-dock { left: 50%; width: max-content; max-width: calc(100vw - 2 * var(--side)); bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); }
+.ninja-dock .btn { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }   /* the ring shows where there is no black cloth behind them */
 .room[data-room="x-ray"] canvas { cursor: none; }
 @media (hover: hover) { .ninja-dock .btn:hover { background: color-mix(in oklab, var(--bg) 78%, white); } }
-@media (max-width: 720px) { .ninja-dock { bottom: auto; top: 74px; } .ninja-dock .btn { background: var(--ink); color: var(--bg); } }
+@media (max-width: 540px), (max-width: 720px) and (min-height: 481px) { .ninja-dock { bottom: auto; top: 74px; } .ninja-dock .btn { background: var(--ink); color: var(--bg); box-shadow: none; } }
+@media (hover: hover) and (max-width: 540px), (hover: hover) and (max-width: 720px) and (min-height: 481px) { .ninja-dock .btn:hover { background: var(--ink); box-shadow: 0 0 0 2px var(--ink); } }
 /* black on this red is just legible: nothing may take any of it away */
 [data-room=x-ray] { --ink: #08080a; }
 [data-room=x-ray] .label .hint { opacity: 1; }
+/* for browsers that cannot mix colours yet: iPhones before iOS 16.2, Safari 15 on a Mac */
+@supports not (color: color-mix(in oklab, red, red)) {
+  @media (hover: hover) { .ninja-dock .btn:hover { background: #fff; } }
+}

@@ -9,12 +9,11 @@
  *   node tools/foray-live.mjs js file.js        run a script in the page and print what it returns (--q "?cap&clean" for the virtual clock)
  *   node tools/foray-live.mjs boot,contrast,speed   several of them in one browser, always in the order of this list
  *   node tools/foray-live.mjs boot --why        the same, with what the page was doing during each freeze (also works with fast)
- *   --films  the filmed flight, which the room opens with. Without it the computed one is tested (?live)
  *   --igpu  the slow graphics chip    --phone    --calm    --gpums  time of the graphics chip at full resolution
  */
 import puppeteer from 'puppeteer-core'; import sharp from 'sharp';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
-const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k), opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; }, mode = argv[0] || 'boot', films = has('films'), does = (m) => mode.split(',').includes(m);
+const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k), opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; }, mode = argv[0] || 'boot', does = (m) => mode.split(',').includes(m);
 const LOCKS = path.join(os.tmpdir(), 'ray32-locks'); fs.mkdirSync(LOCKS, { recursive: true }); let lock; const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const both = has('alone'), held = [];
 while (!lock) { for (const slot of ['a', 'b']) { const f = path.join(LOCKS, slot); try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); held.push(f); if (!both || held.length === 2) { lock = f; break; } } catch { const pid = Number(fs.existsSync(f) && fs.readFileSync(f, 'utf8')); if (pid && !alive(pid)) fs.rmSync(f, { force: true }); } } if (!lock) { if (both && held.length === 1) { /* never keep one while waiting for the other */ } await new Promise((r) => setTimeout(r, 250)); } }
@@ -34,9 +33,9 @@ try {
     window.__fr = []; let last = 0; const tick = (n) => { if (last) window.__fr.push([Math.round(n), +(n - last).toFixed(1), +(window.__foray?.S ?? -1).toFixed(3), +(window.__stage?.scale ?? 1).toFixed(2)]); last = n; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
   }, has('calm'));
   const cdp = has('why') ? await page.createCDPSession() : null; if (cdp) { await cdp.send('Performance.enable'); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
-  const t0 = Date.now(); await page.goto(`http://localhost:4187/rooms/foray.html${opt('q', films ? '' : '?live')}`, { waitUntil: 'load', timeout: 90000 });
+  const t0 = Date.now(); await page.goto(`http://localhost:4187/rooms/foray.html${opt('q', '')}`, { waitUntil: 'load', timeout: 90000 });
   await page.waitForFunction('window.__ready === true', { timeout: 60000 }); const ready = await page.evaluate(() => window.__readyAt);
-  const all = async () => { await page.waitForFunction(films ? 'window.__foray?.reel?.covers && window.__foray.reel.canvas' : 'window.__foray && window.__foray.marks.some((m) => m[0] === "all")', { timeout: 90000, polling: 50 }); };
+  const all = async () => { await page.waitForFunction('window.__foray && window.__foray.marks.some((m) => m[0] === "all")', { timeout: 90000, polling: 50 }); };
   const freezes = async (min = 50) => (await page.evaluate(() => window.__long)).filter((l) => l[1] >= min).map((l) => `${l[0]}+${l[1]}`).join(' ');
   if (does('boot')) {
     await all(); await sleep(600); const m = await page.evaluate(() => ({ marks: window.__foray.marks, gpu: window.__foray.gpu, lite: window.__foray.lite, S: window.__foray.S, paint: performance.getEntriesByName('first-contentful-paint')[0]?.startTime | 0, w: performance.getEntriesByType('resource').reduce((s, r) => s + (r.transferSize || 0), 0) }));
@@ -69,7 +68,7 @@ try {
       for (const e of document.querySelectorAll('svg.word')) { const b = e.getBoundingClientRect(); if (seen(e) > .05 && b.width > 2) out.push({ t: 'word ' + e.getAttribute('aria-label'), x: b.x, y: b.y, w: b.width, h: b.height, c: getComputedStyle(e).fill, o: seen(e), px: b.height, b: 900 }); } return out; };
     const from = Number(opt('from', 0)), to = Number(opt('to', 8)), by = Number(opt('by', .2)), worst = new Map();
     for (let S = from; S <= to + 1e-6; S += by) {
-      await page.evaluate((v) => window.__foray.hold(v), S); await sleep(420); if (films) { await page.evaluate(() => window.__foray.reel.settle()); await sleep(120); } const words = await page.evaluate(collect), css = await page.addStyleTag({ content: '*,*::before,*::after{-webkit-text-fill-color:transparent!important}svg.word,svg.word *{fill:transparent!important}' }); const { data, info } = await sharp(Buffer.from(await page.screenshot({ type: 'png' }))).removeAlpha().raw().toBuffer({ resolveWithObject: true }); await css.evaluate((e) => e.remove());
+      await page.evaluate((v) => window.__foray.hold(v), S); await sleep(420); const words = await page.evaluate(collect), css = await page.addStyleTag({ content: '*,*::before,*::after{-webkit-text-fill-color:transparent!important}svg.word,svg.word *{fill:transparent!important}' }); const { data, info } = await sharp(Buffer.from(await page.screenshot({ type: 'png' }))).removeAlpha().raw().toBuffer({ resolveWithObject: true }); await css.evaluate((e) => e.remove());
       const low = []; for (const w of words) { const m = /rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(w.c); if (!m) continue; const al = (m[4] === undefined ? 1 : parseFloat(m[4])) * w.o, c = [+m[1], +m[2], +m[3]], L = []; for (let j = 0; j < 9; j++) for (let i = 0; i < 40; i++) { const x = Math.round((w.x + w.w * (i + .5) / 40) * k), y = Math.round((w.y + w.h * (.15 + .7 * j / 8)) * k); if (x < 0 || y < 0 || x >= info.width || y >= info.height) continue; const q = (y * info.width + x) * 3, b = [data[q], data[q + 1], data[q + 2]]; L.push(ratio(lum(...c.map((v, n) => v * al + b[n] * (1 - al))), lum(...b))); }
         if (!L.length) continue; L.sort((a, b) => a - b); const v = L[Math.floor(L.length * .12)], need = w.px >= 24 || w.px >= 18.6 && w.b >= 700 ? 3 : 4.5; if (v < need) { low.push(`${w.t} ${v.toFixed(1)}`); } if (!worst.has(w.t) || worst.get(w.t)[0] > v) worst.set(w.t, [v, S]); }
       console.log(`S ${S.toFixed(2)}  ${low.length ? 'low: ' + low.join(', ') : 'all readable'}`);

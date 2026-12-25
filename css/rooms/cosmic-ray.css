@@ -4,4 +4,6 @@
 .fall-read b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .fall-go { min-width: 102px; min-height: 40px; }
 @media (max-width: 1080px) and (min-width: 721px) { .fall-dock { bottom: auto; top: 78px; } }
-@media (max-width: 720px) { .fall-dock { bottom: auto; top: 74px; left: var(--edge); right: var(--edge); transform: none; width: auto; justify-content: space-between; gap: 12px; } .fall-read { min-width: 0; text-align: left; font-size: 15px; } }
+@media (max-width: 720px) { .fall-dock { bottom: auto; top: 74px; left: var(--side); right: var(--side); transform: none; width: auto; justify-content: space-between; gap: 12px; } .fall-read { min-width: 0; text-align: left; font-size: 15px; } }
+/* a phone held sideways: the controls stand on the right under the menu, the exhibit has the middle to itself */
+@media (min-width: 541px) and (max-height: 480px) { .fall-dock { left: auto; right: var(--side); top: calc(var(--edge) * .85 + 34px); bottom: auto; transform: none; width: auto; flex-direction: column; align-items: flex-end; gap: 11px; } .fall-read { min-width: 0; max-width: 12.5em; text-align: right; font-size: 15px; line-height: 1.35; } .fall-read b { white-space: nowrap; } }

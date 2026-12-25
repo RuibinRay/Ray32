@@ -8,7 +8,8 @@
 <link rel="icon" href="/Ray32/assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Spline+Sans+Mono:wght@400..600&display=swap">
+<script>setTimeout(function(){document.querySelectorAll('link[data-font]').forEach(function(l){if(l.sheet)return;var n=l.cloneNode();n.media='print';n.onload=function(){n.media='all'};n.onerror=function(){n.remove()};l.replaceWith(n)})},900)</script>
+<link rel="stylesheet" data-font href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Spline+Sans+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="/Ray32/css/site.css">
 <style>
 body { min-height: 100svh; background: #000; color: #fff; --ink: #fff; --bg: #000; display: grid; align-content: center; gap: clamp(28px, 5vh, 56px); padding: 8vmin; overflow: hidden; }
@@ -20,7 +21,8 @@ body { min-height: 100svh; background: #000; color: #fff; --ink: #fff; --bg: #00
 h1 { font-size: clamp(30px, 4.600vw, 58px); font-weight: 700; letter-spacing: -.025em; line-height: 1.08; text-wrap: balance; }
 p { margin-top: 14px; font-size: 19px; color: #c6c9d1; max-width: 44ch; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
 </style>
-<script>try{if(localStorage.getItem('ray.calm')==='true')document.documentElement.classList.add('calm')}catch(e){}</script>
+<script>(function(c,h){if(h<7||h>17)c.add('late');try{if(localStorage.getItem('ray.calm')==='true')c.add('calm')}catch(e){}})(document.documentElement.classList,new Date().getHours())</script>
+<script>document.documentElement.offsetWidth;addEventListener('pagereveal',function(e){window.slit=e.viewTransition})</script>
 </head>
 <body>
 <svg class="miss" viewBox="0 0 241.0 100" role="img" aria-label="A beam of light passes over the letters RAY and misses the A"><path class="l" transform="translate(0.00)" d="M0 0H51A30 30 0 0 1 64 57L79.900 85.400L72 100H47L36 78V100H0Z"/><path class="a" transform="translate(79.00)" d="M54 0L108 100H0Z"/><path class="l" transform="translate(141.00)" d="M0 0H38L50 25L62 0H100L69 60V100H54Z"/><path class="b" d="M-197 62L463 -86" fill="none"/></svg>

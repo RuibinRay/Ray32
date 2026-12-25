@@ -1,22 +1,58 @@
 /* A thin layer over WebGL2: programs with typed uniforms, a full-screen triangle, float targets. */
+import { guard } from './alive.js';
 
 /*
- * A power of a negative number is undefined. One graphics card shrugs and squares it, the next one answers "not a number",
- * and a single such pixel is black and eats its neighbours as soon as anything blurs. So every shader on the site, those of
- * three.js included, gets a power that means what it looks like: even ones forget the sign, all others stop at zero.
+ * What is the power or the root of a negative number, the angle of a point that lies in the middle? The language of the shaders leaves
+ * that open. One graphics chip shrugs and says 0, the next one answers "not a number", and a single such pixel eats its neighbours as
+ * soon as anything blurs: the glow in PRAY made a black box of it, over half the window, on every machine but the one it was built on.
+ * So every shader on the site, those of three.js included,
+ *   - gets functions that mean what they look like: even powers forget the sign, roots and logarithms stop at zero, no direction is 0;
+ *   - lets nothing out that is not a number, and nothing endless either.
+ * node tools/same.mjs chip draws the site the way the strictest chip would.
  */
-const POW = 'highp float rayPow(highp float a, highp float b){ return mod(b, 2.) == 0. ? pow(abs(a), b) : pow(max(a, 0.), b); } ' + ['vec2', 'vec3', 'vec4'].map((v) => `highp ${v} rayPow(highp ${v} a, highp ${v} b){ return pow(max(a, 0.), b); } `).join('') + '\n';
-export const safe = (src) => {
-  if (!/\bpow\s*\(/.test(src) || src.includes('rayPow')) return src;
-  src = src.replace(/\bconst\b[^;]*;|\bpow\s*\(/g, (m) => (m[0] === 'c' ? m : 'rayPow('));         // a constant may only be made of built-in functions
-  const heads = [...src.matchAll(/^[ \t]*#[ \t]*(version|extension)\b.*$/gm)].pop(), at = heads ? heads.index + heads[0].length + 1 : 0; return src.slice(0, at) + POW + src.slice(at);
+const V = ['float', 'vec2', 'vec3', 'vec4'], MORE = V.slice(1), all = (f) => V.map(f).join(''), one = (name, x) => all((v) => `highp ${v} ray_${name}(highp ${v} x){ return ${name}(${x}); } `);
+const OWN = {
+  pow: 'highp float ray_pow(highp float a, highp float b){ return mod(b, 2.) == 0. ? pow(abs(a), b) : pow(max(a, 0.), b); } ' + MORE.map((v) => `highp ${v} ray_pow(highp ${v} a, highp ${v} b){ return pow(max(a, 0.), b); } `).join(''),
+  atan: all((v) => `highp ${v} ray_atan(highp ${v} x){ return atan(x); } `) + 'highp float ray_atan(highp float y, highp float x){ return atan(y, x == 0. && y == 0. ? 1. : x); } ' + MORE.map((v) => `highp ${v} ray_atan(highp ${v} y, highp ${v} x){ return ${v}(${[...'xyzw'].slice(0, +v[3]).map((c) => `ray_atan(y.${c}, x.${c})`)}); } `).join(''),
+  sqrt: one('sqrt', 'max(x, 0.)'), inversesqrt: one('inversesqrt', 'max(x, 1e-30)'), log: one('log', 'max(x, 1e-30)'), log2: one('log2', 'max(x, 1e-30)'), asin: one('asin', 'clamp(x, -1., 1.)'), acos: one('acos', 'clamp(x, -1., 1.)'),
 };
-for (const C of [globalThis.WebGL2RenderingContext, globalThis.WebGLRenderingContext]) { const P = C?.prototype; if (!P || P.rayPow) continue; const real = P.shaderSource; P.shaderSource = function (shader, src) { return real.call(this, shader, safe(src)); }; P.rayPow = true; }
+const CALL = new RegExp(`\\bconst\\b[^;(){}]*=[^;]*;|\\b(${Object.keys(OWN).join('|')})\\s*\\(`, 'g'), OUT = /\bout\s+(?:(?:highp|mediump|lowp)\s+)?(float|vec[234])\s+(\w+)\s*;/g;
+const NUMBER = 'highp float ray_ok(highp float x){ highp uint b = floatBitsToUint(x) & 0x7fffffffu; return b < 0x7f800000u ? x : b > 0x7f800000u ? 0. : x > 0. ? 6e4 : -6e4; } ';
+/* The shader's own main gets another name. In CATHODE RAY what a visitor types is called main as well, under a #define: there only the last one is meant */
+const rename = (src, to) => { const M = /\bvoid\s+main\s*\(\s*(void)?\s*\)/g, n = [...src.matchAll(M)].length, from = /#[ \t]*define[ \t]+main\b/.test(src) ? n - 1 : 0; let i = 0; return src.replace(M, (m) => (i++ < from ? m : `void ${to}()`)); };
+export const safe = (src, fragment = false) => {
+  if (src.includes('ray_ok(') || src.includes(' ray_')) return src;
+  const used = new Set(), modern = /^\s*#version 300 es/.test(src); src = src.replace(CALL, (m, name) => (name ? (used.add(name), `ray_${name}(`) : m));         // a constant may only be made of built-in functions
+  const outs = fragment && modern ? [...src.matchAll(OUT)] : []; if (!used.size && !outs.length) return src;
+  if (outs.length) { src = rename(src, 'ray_main') + `\nvoid main(){ ray_main(); ${outs.map(([, v, n]) => `${n} = ${v === 'float' ? `ray_ok(${n})` : `${v}(${[...'xyzw'].slice(0, +v[3]).map((c) => `ray_ok(${n}.${c})`)})`};`).join(' ')} }`; }
+  const heads = [...src.matchAll(/^[ \t]*#[ \t]*(version|extension)\b.*$/gm)].pop(), at = heads ? heads.index + heads[0].length + 1 : 0; return src.slice(0, at) + [...used].map((n) => OWN[n]).join('') + (outs.length ? NUMBER : '') + '\n' + src.slice(at);
+};
 
+/*
+ * Places and speeds need all of their 32 bits: in 16 one small step is less than the smallest number there is, and a cloth stands still.
+ * Some Android phones cannot draw into a texture as fine as that, but every card can draw into whole numbers of 32 bits. There the same
+ * bits are kept as a whole number, and nothing is lost. The texture says format: 'exact', and in the shaders
+ *   uniform EXACT tX;   exact(tX, place)   out EXACT4 X;   X = exactly(vec4(...));
+ */
+const whole = (gl) => !gl.getExtension('EXT_color_buffer_float');
+const BITS = '#define exact(t, c) uintBitsToFloat(texelFetch(t, c, 0))\nhighp uvec4 exactly(highp vec4 v){ highp uvec4 b = floatBitsToUint(v); return b * uvec4(lessThan(b & 0x7fffffffu, uvec4(0x7f800000u))); }\n', PLAIN = '#define exact(t, c) texelFetch(t, c, 0)\n#define exactly(v) (v)\n';
+const precise = (gl, src) => { if (!/\bEXACT4?\b/.test(src)) return src; const w = whole(gl), at = /^\s*#version[^\n]*\n/.exec(src)[0].length; return src.slice(0, at) + (w ? BITS : PLAIN) + src.slice(at).replace(/\bEXACT4\b/g, w ? 'highp uvec4' : 'vec4').replace(/\bEXACT\b/g, w ? 'highp usampler2D' : 'highp sampler2D'); };
+/** the shader as the card gets it */
+export const final = (gl, src, fragment = false) => safe(precise(gl, src), fragment);
+/* Is it the shader of a pixel or of a corner? The card knows, but asking it stops the page until everything that was sent before is done: half a second in the middle of FORAY's flight. So it is written down when the shader is made */
+const kind = new WeakMap();
+for (const C of [globalThis.WebGL2RenderingContext, globalThis.WebGLRenderingContext]) {
+  const P = C?.prototype; if (!P || P.rayPow) continue; const { createShader, shaderSource } = P;
+  P.createShader = function (type) { const s = createShader.call(this, type); if (s) kind.set(s, type); return s; };
+  P.shaderSource = function (shader, src) { return shaderSource.call(this, shader, final(this, src, kind.get(shader) === this.FRAGMENT_SHADER)); }; P.rayPow = true;
+}
+
+/** The rooms mix their light in textures finer than a picture. A card that cannot draw into one would stay black: it counts as none, and the film runs */
+const cards = new Set();
+export const able = (gl) => { if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) throw new Error('This room needs WebGL 2.'); cards.add(gl); return gl; };
 export function context(canvas, opts = {}) {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', ...opts });
-  if (!gl) throw new Error('This room needs WebGL 2.');
-  gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear'); gl.getExtension('EXT_float_blend');
+  const gl = able(canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', ...opts }));
+  guard(canvas); gl.getExtension('OES_texture_float_linear'); gl.getExtension('EXT_float_blend');
   return gl;
 }
 export const VERT = `#version 300 es
@@ -42,6 +78,10 @@ const tell = (gl) => (gl.__par ??= gl.getExtension('KHR_parallel_shader_compile'
 const fence = (gl) => { const f = gl.isContextLost() ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return { gl, f, t: performance.now() }; };
 const through = (d) => { if (d.f && !d.gl.isContextLost() && d.gl.getSyncParameter(d.f, d.gl.SYNC_STATUS) !== d.gl.SIGNALED && performance.now() - d.t < 6000) return false; if (d.f) { d.gl.deleteSync(d.f); d.f = null; } return true; };
 const fences = new Map(), seen = new Set();
+/** Has the card done all it was given up to this moment? Ask what this returns once per picture. */
+export const caughtUp = () => { const all = [...cards].map(fence); return () => all.every(through); };
+/** Does this page draw with the graphics card itself? Then the card can be asked how it is getting on. */
+export const painted = () => cards.size > 0;
 /** Is there anything to wait for: shaders that compile, or something big that was painted before the clock starts? */
 export const busy = () => cooking.size + seen.size > 0;
 /** True when every program made so far can be used without a wait. */
@@ -66,7 +106,7 @@ export class Program {
   constructor(gl, fs, vs = VERT, { feedback } = {}) {
     this.gl = gl;
     const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
-    const v = make(gl.VERTEX_SHADER, vs.startsWith('#version') ? vs : '#version 300 es\nprecision highp float;\n' + vs), f = make(gl.FRAGMENT_SHADER, fs.startsWith('#version') ? fs : HEAD + fs);
+    if (!vs.startsWith('#version')) vs = '#version 300 es\nprecision highp float;\n' + vs; if (!fs.startsWith('#version')) fs = HEAD + fs; const v = make(gl.VERTEX_SHADER, vs), f = make(gl.FRAGMENT_SHADER, fs);
     const p = (this.p = gl.createProgram());
     gl.attachShader(p, v); gl.attachShader(p, f);
     if (feedback) gl.transformFeedbackVaryings(p, feedback, gl.SEPARATE_ATTRIBS);
@@ -78,15 +118,20 @@ export class Program {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
       const log = gl.getShaderInfoLog(v) || gl.getShaderInfoLog(f) || gl.getProgramInfoLog(p);
       const line = /ERROR: \d+:(\d+)/.exec(log)?.[1];
-      const src = (gl.getShaderInfoLog(v) ? vs : fs.startsWith('#version') ? fs : HEAD + fs).split('\n');
+      const src = (gl.getShaderInfoLog(v) ? final(gl, vs) : final(gl, fs, true)).split('\n');
       throw new Error(log + (line ? '\n> ' + src.slice(Math.max(0, line - 2), +line + 1).join('\n> ') : ''));
     }
-    this._u = {}; let unit = 0;
+    this._u = Program.table(gl, p);
+  }
+  /** what a finished program wants to know, and which of it is a texture */
+  static table(gl, p) {
+    const all = {}; let unit = 0;
     for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
       const a = gl.getActiveUniform(p, i), name = a.name.replace('[0]', '');
       const sampler = a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_CUBE || a.type === gl.SAMPLER_3D || a.type === gl.INT_SAMPLER_2D || a.type === gl.UNSIGNED_INT_SAMPLER_2D;
-      this._u[name] = { loc: gl.getUniformLocation(p, a.name), type: a.type, size: a.size, unit: sampler ? unit++ : -1 };
+      all[name] = { loc: gl.getUniformLocation(p, a.name), type: a.type, size: a.size, unit: sampler ? unit++ : -1 };
     }
+    return all;
   }
   get u() { if (!this._u) this._open(); return this._u; }
   set u(v) { this._u = v; }
@@ -124,26 +169,32 @@ export function pass(gl, prog, uniforms, target = null) {
 
 const FORMATS = (gl) => ({
   rgba8: [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], rgba16f: [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], rgba32f: [gl.RGBA32F, gl.RGBA, gl.FLOAT],
+  exact: whole(gl) ? [gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT] : [gl.RGBA32F, gl.RGBA, gl.FLOAT],
   rg16f: [gl.RG16F, gl.RG, gl.HALF_FLOAT], r16f: [gl.R16F, gl.RED, gl.HALF_FLOAT], r8: [gl.R8, gl.RED, gl.UNSIGNED_BYTE], r32f: [gl.R32F, gl.RED, gl.FLOAT],
 });
+/*
+ * The chips in iPhones and iPads cannot smooth between 32-bit numbers: a texture that asks for it is black there. So a smooth one
+ * is kept in 16 bits where the card says that it cannot, and a target in 32 bits only where the card can draw into one.
+ */
+const has = (gl, name) => !!gl.getExtension(name), HALF = (gl) => ({ rgba32f: gl.RGBA16F, r32f: gl.R16F });
 export function texture(gl, src, { w, h, format = 'rgba8', filter = gl.LINEAR, wrap = gl.CLAMP_TO_EDGE, mip = false, flip = false, data = null } = {}) {
-  const tex = gl.createTexture(); const [i, f, t] = FORMATS(gl)[format];
+  const tex = gl.createTexture(); let [i, f, t] = FORMATS(gl)[format]; const raw = (a) => (f === gl.RGBA_INTEGER && a instanceof Float32Array ? new Uint32Array(a.buffer, a.byteOffset, a.length) : a); if (filter !== gl.NEAREST && format.endsWith('32f') && !has(gl, 'OES_texture_float_linear')) i = HALF(gl)[format];
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  if (src) gl.texImage2D(gl.TEXTURE_2D, 0, i, f, t, src); else gl.texImage2D(gl.TEXTURE_2D, 0, i, w, h, 0, f, t, data);
+  if (src) gl.texImage2D(gl.TEXTURE_2D, 0, i, f, t, src); else gl.texImage2D(gl.TEXTURE_2D, 0, i, w, h, 0, f, t, raw(data));
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   if (mip) gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : filter);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-  return { tex, w: w || src?.videoWidth || src?.naturalWidth || src?.width, h: h || src?.videoHeight || src?.naturalHeight || src?.height, format,
-    update(s, fl = flip) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, fl); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); if (ArrayBuffer.isView(s)) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.w, this.h, f, t, s); else gl.texImage2D(gl.TEXTURE_2D, 0, i, f, t, s); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (mip) gl.generateMipmap(gl.TEXTURE_2D); } };
+  return { tex, w: w || src?.videoWidth || src?.naturalWidth || src?.width, h: h || src?.videoHeight || src?.naturalHeight || src?.height, format, read: [f, t],
+    update(s, fl = flip) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, fl); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); if (ArrayBuffer.isView(s)) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.w, this.h, f, t, raw(s)); else gl.texImage2D(gl.TEXTURE_2D, 0, i, f, t, s); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (mip) gl.generateMipmap(gl.TEXTURE_2D); } };
 }
 export function target(gl, w, h, opts = {}) {
-  const t = texture(gl, null, { w, h, format: 'rgba16f', ...opts });
+  const o = { format: 'rgba16f', ...opts }; if (o.format.endsWith('32f') && !has(gl, 'EXT_color_buffer_float')) o.format = o.format.replace('32', '16'); const t = texture(gl, null, { w, h, ...o });
   t.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (t.read[0] === gl.RGBA_INTEGER) gl.clearBufferuiv(gl.COLOR, 0, [0, 0, 0, 0]); else { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   t.free = () => { gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex); };
   return t;
 }

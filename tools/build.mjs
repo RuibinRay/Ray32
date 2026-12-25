@@ -9,6 +9,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { ROOMS } from '../src/data.js';
+import { TARGET } from './target.mjs';
+import { mark, remark } from './mark.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..'), at = (...p) => path.join(ROOT, ...p);
 const out = process.argv.includes('--out') ? path.resolve(process.argv[process.argv.indexOf('--out') + 1]) : null;
 const t0 = Date.now();
@@ -17,9 +19,11 @@ for (const s of ['tools/pages.mjs', 'tools/home.mjs']) { const r = spawnSync(pro
 /* one bundle per page, with what they share (three.js, the engine) split off so a browser fetches it once */
 const have = ROOMS.filter((r) => fs.existsSync(at('src/rooms', r.id + '.js'))), missing = ROOMS.filter((r) => !have.includes(r)).map((r) => r.id);
 fs.rmSync(at('js'), { recursive: true, force: true });
+/* a second thread is a script of its own, in one piece */
+await esbuild.build({ absWorkingDir: ROOT, entryPoints: ['src/rooms/foray/thread.js'], outbase: 'src', outdir: 'js', bundle: true, format: 'iife', target: TARGET, minify: true, legalComments: 'none', logLevel: 'warning' });
 const res = await esbuild.build({
-  absWorkingDir: ROOT, entryPoints: ['src/home.js', ...have.map((r) => `src/rooms/${r.id}.js`)], outbase: 'src', outdir: 'js', bundle: true, splitting: true, format: 'esm', target: 'es2022', minify: true, metafile: true,
-  loader: { '.glsl': 'text', '.wgsl': 'text' }, chunkNames: 'chunks/[name]-[hash]', legalComments: 'none', logLevel: 'warning',
+  absWorkingDir: ROOT, entryPoints: ['src/home.js', ...have.map((r) => `src/rooms/${r.id}.js`)], outbase: 'src', outdir: 'js', bundle: true, splitting: true, format: 'esm', target: TARGET, minify: true, metafile: true,
+  loader: { '.glsl': 'text', '.wgsl': 'text' }, chunkNames: 'chunks/[name]-[hash]', define: { __THREAD__: JSON.stringify('?v=' + mark(at('js/rooms/foray/thread.js'))) }, legalComments: 'none', logLevel: 'warning',
   banner: { js: '/* RAY[32]. The readable source is in src/. */' },
 });
 const gz = (f) => zlib.gzipSync(fs.readFileSync(f)).length, kb = (n) => (n / 1024).toFixed(0) + ' KB';
@@ -30,7 +34,7 @@ if (missing.length) console.log('! no script yet: ' + missing.join(', '));
 
 /* every file the pages, styles and scripts mention has to exist */
 const broken = new Set(), ref = (from, u) => { if (!u || /^(https?:|data:|blob:|#|mailto:)/.test(u)) return; const f = path.resolve(path.dirname(from), decodeURIComponent(u.split(/[?#]/)[0])); if (!fs.existsSync(f)) broken.add(path.relative(ROOT, from).replace(/\\/g, '/') + ' -> ' + u); };
-const pages = [at('index.html'), ...ROOMS.map((r) => at('rooms', r.id + '.html'))];
+const pages = [at('index.html'), ...ROOMS.map((r) => at('rooms', r.id + '.html'))]; remark(pages);
 for (const p of pages) { const h = fs.readFileSync(p, 'utf8'); for (const m of h.matchAll(/\b(?:src|href|poster|data-wide|data-tall)="([^"]+)"/g)) ref(p, m[1]); for (const m of h.matchAll(/og:image" content="([^"]+)"/g)) ref(p, m[1]); }
 for (const f of [at('css/site.css'), at('css/home.css'), ...ROOMS.map((r) => at('css/rooms', r.id + '.css')).filter(fs.existsSync)]) for (const m of fs.readFileSync(f, 'utf8').matchAll(/url\(["']?([^"')]+)/g)) ref(f, m[1]);
 for (const r of ROOMS) for (const x of ['jpg', 'mp4']) if (!fs.existsSync(at('assets/previews', `${r.id}.${x}`))) broken.add(`preview ${r.id}.${x}`);

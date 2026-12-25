@@ -2,7 +2,7 @@
  * Go through pages the way a careful visitor would and say what is wrong.
  *   node tools/check.mjs x-ray foray              these rooms on a desktop and on a phone
  *   node tools/check.mjs all --part 1/4           a quarter of the rooms, so that four parts can share the work
- *   node tools/check.mjs home --size phone        the homepage, phone only.   Sizes: desk laptop phone short wide small
+ *   node tools/check.mjs home --size phone        the homepage, phone only.   Sizes: in legible.mjs
  *   --calm  the same with Reduce motion on        --igpu  on the slow graphics chip      --dist  the built site on 4188
  * What it looks at: errors and missing files, time until something is drawn, a blank or dead picture, frame rate,
  * contrast of every word on top of the picture, words or buttons that lie on each other or outside the window,
@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { ROOMS } from '../src/data.js';
+import { SIZES, collect, HIDE, contrast } from './legible.mjs';
 
 sharp.cache(false);
 const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k), opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; };
@@ -21,9 +22,6 @@ const flags = new Set(['part', 'size', 'port', 'out']);
 let ids = argv.filter((a, i) => !a.startsWith('--') && !flags.has(argv[i - 1]?.slice(2)));
 if (ids.includes('all')) ids = ROOMS.map((r) => r.id); if (!ids.length) ids = ['home'];
 if (opt('part')) { const [k, n] = opt('part').split('/').map(Number); ids = ids.filter((_, i) => i % n === k - 1); }
-const SIZES = { desk: { width: 1440, height: 900, deviceScaleFactor: 1 }, laptop: { width: 1536, height: 826, deviceScaleFactor: 1.25 }, phone: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, short: { width: 390, height: 664, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, wide: { width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, small: { width: 320, height: 568, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
-  tablet: { width: 820, height: 1180, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, mini: { width: 744, height: 1133, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, flat: { width: 1180, height: 820, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
-  big: { width: 2560, height: 1300, deviceScaleFactor: 1 }, ultra: { width: 3440, height: 1300, deviceScaleFactor: 1 } };
 const sizes = opt('size', 'desk,phone').split(','), port = opt('port', has('dist') ? 4188 : 4187), OUT = opt('out', path.join(os.tmpdir(), 'ray32-check')); fs.mkdirSync(OUT, { recursive: true });
 
 /* the same two places for browsers that the other tools use */
@@ -34,28 +32,8 @@ process.on('exit', () => fs.rmSync(lock, { force: true }));
 
 const browser = await puppeteer.launch({ timeout: 120000, executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, protocolTimeout: 60000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', '--no-first-run', '--autoplay-policy=no-user-gesture-required', '--disable-extensions', '--enable-unsafe-webgpu', has('igpu') ? '--force_low_power_gpu' : '--force_high_performance_gpu'] });
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
-const lum = (r, g, b) => { const f = (c) => ((c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
-const ratio = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 const small = async (buf) => sharp(buf).removeAlpha().resize(96, 60, { fit: 'fill' }).raw().toBuffer();
 const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
-
-/* runs in the page: every word and every control that is showing, with its colour and place */
-function collect() {
-  const seen = (e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n); if (s.display === 'none' || s.visibility === 'hidden') return 0; o *= +s.opacity; } return o; };
-  const group = (e) => ['.top', '.label', '#ui', '.next', '.spectrum', '#how', '#caption', '#intro', '#all', '#made', '#film', 'footer'].find((q) => e.closest(q)) || 'page', W = innerWidth, H = innerHeight, words = [], controls = [];
-  /* what is left of a box once everything that scrolls or cuts off around it had its say */
-  const cut = (e, b) => { let l = b.left, t = b.top, r = b.right, u = b.bottom; for (let n = e; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (n === e || s.overflowX === 'visible' && s.overflowY === 'visible') continue; const q = n.getBoundingClientRect(); l = Math.max(l, q.left); r = Math.min(r, q.right); t = Math.max(t, q.top); u = Math.min(u, q.bottom); } return { x: l, y: t, width: r - l, height: u - t, bottom: u, right: r, top: t, left: l }; };
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) { const t = walk.currentNode, e = t.parentElement; if (!t.data.trim() || !e || e.closest('script,style,noscript,.sr,.skip,.tag,title,desc,[aria-hidden=true]')) continue; const o = seen(e); if (o < .05) continue; const r = document.createRange(); r.selectNodeContents(t); const s = getComputedStyle(e);
-    for (const b of [...r.getClientRects()].map((b) => cut(e, b))) if (b.width > 2 && b.height > 2 && b.bottom > 0 && b.top < H && b.right > 0 && b.left < W) words.push({ g: group(e), t: t.data.trim().slice(0, 40), x: b.x, y: b.y, w: b.width, h: b.height, c: e.closest('svg') ? s.fill : s.color, o, px: parseFloat(s.fontSize), b: +s.fontWeight }); }
-  for (const e of document.querySelectorAll('svg.word')) { if (e.closest('.tag,.sr')) continue; const o = seen(e); if (o < .05) continue; const b = e.getBoundingClientRect(); if (b.width > 2 && b.bottom > 0 && b.top < H) words.push({ g: group(e), t: 'word ' + (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 20), x: b.x, y: b.y, w: b.width, h: b.height, c: getComputedStyle(e).color, o, px: b.height * 1.3, b: 900 }); }
-  /* the area that answers to a finger: an invisible ::after may make it larger than what is seen */
-  const touch = (e, b) => { const a = getComputedStyle(e, '::after'), n = (v) => parseFloat(v) || 0; return a.position === 'absolute' && a.content !== 'none' ? { tw: Math.max(b.width, b.width - n(a.left) - n(a.right)), th: Math.max(b.height, b.height - n(a.top) - n(a.bottom)) } : { tw: b.width, th: b.height }; };
-  for (const e of document.querySelectorAll('button,a[href],input,select,textarea,[role=button],[role=slider],[tabindex="0"]')) { if (e.closest('.spectrum,.skip') || e.closest('[aria-hidden=true]')) continue; const o = seen(e); if (o < .05) continue; const b = e.getBoundingClientRect(); if (b.width < 1 || b.bottom < 0 || b.top > H) continue;
-    const name = (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || e.title || e.textContent || e.placeholder || e.querySelector('[aria-label]')?.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') && document.getElementById(e.getAttribute('aria-labelledby'))?.textContent) || '').trim(); controls.push({ g: group(e), k: e.tagName.toLowerCase(), t: name.slice(0, 30), x: b.x, y: b.y, w: b.width, h: b.height, left: cut(e, b), ...touch(e, b), inline: e.tagName === 'A' && getComputedStyle(e).display === 'inline' }); }
-  return { words, controls, W, H, over: document.scrollingElement.scrollWidth - W };
-}
-const HIDE = '*,*::before,*::after{-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}svg.word,svg.word *{fill:transparent!important}';
 
 async function one(id, size) {
   const page = await browser.newPage(), out = { id, size, bad: [], note: [] }, bad = (s) => { if (!out.bad.includes(s)) out.bad.push(s); }, V = SIZES[size]; let weight = 0, files = 0;
@@ -72,11 +50,7 @@ async function one(id, size) {
   for (let n = 0, miss = 0; n < 3; n++) { if (n) await sleep(.7); let now = (await page.evaluate(collect)).words; const shot = await pic(), then = (await page.evaluate(collect)).words;
     /* a room that changes its ink while the picture is taken says nothing about contrast: only words that were the same before and after count */
     const still = new Set(then.map((w) => [w.t, w.c, Math.round(w.x), Math.round(w.y), w.o.toFixed(1)].join('|'))), all = now.length; now = now.filter((w) => still.has([w.t, w.c, Math.round(w.x), Math.round(w.y), w.o.toFixed(1)].join('|'))); if (now.length < all * .7 && miss++ < 3) { n--; await sleep(.5); continue; }
-    const { data, info } = await sharp(shot).removeAlpha().raw().toBuffer({ resolveWithObject: true }), k = V.deviceScaleFactor;
-    for (const w of now) { const m = /rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(w.c); if (!m || w.w < 3) continue; const al = (m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4]) * w.o, c = [+m[1], +m[2], +m[3]], L = [];
-      const x0 = Math.max(0, Math.round(w.x * k)), x1 = Math.min(info.width - 1, Math.round((w.x + w.w) * k)), y0 = Math.max(0, Math.round((w.y + w.h * .15) * k)), y1 = Math.min(info.height - 1, Math.round((w.y + w.h * .85) * k)), sx = Math.max(1, Math.floor((x1 - x0) / 40)), sy = Math.max(1, Math.floor((y1 - y0) / 8));
-      for (let y = y0; y <= y1; y += sy) for (let x = x0; x <= x1; x += sx) { const i = (y * info.width + x) * 3, b = [data[i], data[i + 1], data[i + 2]]; L.push(ratio(lum(...c.map((v, j) => v * al + b[j] * (1 - al))), lum(...b))); }
-      if (!L.length) continue; L.sort((p, q) => p - q); const v = L[Math.floor(L.length * .12)], need = w.px >= 24 || (w.px >= 18.6 && w.b >= 700) ? 3 : 4.5; if (v < need) { const key = w.g + ' "' + w.t + '"', to = w.g === 'page' && id !== 'home' ? inside : low; to.set(key, Math.min(to.get(key) ?? 99, v)); times.set(key, (times.get(key) ?? new Set()).add(n)); } } }
+    for (const { v, need, ...w } of await contrast(shot, now, V.deviceScaleFactor)) if (v < need) { const key = w.g + ' "' + w.t + '"', to = w.g === 'page' && id !== 'home' ? inside : low; to.set(key, Math.min(to.get(key) ?? 99, v)); times.set(key, (times.get(key) ?? new Set()).add(n)); } }
   await css.evaluate((e) => e.remove()); const faint = (list) => list.sort((p, q) => p[1] - q[1]).slice(0, 6).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '), often = [...low].filter(([k]) => times.get(k).size > 1), once = [...low].filter(([k]) => times.get(k).size === 1);
   if (often.length) bad('contrast: ' + faint(often)); if (once.length) out.note.push('faint for a moment: ' + faint(once));
   if (inside.size) out.note.push(`faint words inside the exhibit: ${inside.size}, faintest ${[...inside].sort((p, q) => p[1] - q[1])[0].map((v) => (typeof v === 'number' ? v.toFixed(1) : v)).join(' ')}`);
@@ -104,7 +78,7 @@ async function one(id, size) {
 
 const all = [];
 for (const id of ids) for (const size of sizes) {
-  const r = await Promise.race([one(id, size).catch((e) => ({ id, size, bad: ['check failed: ' + String(e.message).slice(0, 200)], note: [] })), sleep(75).then(() => ({ id, size, bad: ['check took longer than 75 s'], note: [] }))]);
+  const r = await Promise.race([one(id, size).catch((e) => ({ id, size, bad: ['check failed: ' + String(e.message).slice(0, 200)], note: [] })), new Promise((r) => setTimeout(r, 75000).unref()).then(() => ({ id, size, bad: ['check took longer than 75 s'], note: [] }))]);      // unref: a limit that is not needed any more must not keep the tool waiting
   all.push(r); console.log(`${r.bad.length ? 'X' : 'ok'} ${r.id} ${r.size}  ready ${r.ready}s  ${r.fps ? `${r.fps[0]} fps (worst ${r.fps[1]} ms)` : ''}  idle ${r.idle} drag ${r.drag ?? '-'} still ${r.still ?? '-'}  ${r.mb} MB${r.bad.map((b) => '\n    ! ' + b).join('')}${r.note.map((b) => '\n    . ' + b).join('')}`);
 }
 fs.writeFileSync(path.join(OUT, `report-${process.pid}.json`), JSON.stringify(all, null, 1));

@@ -1,16 +1,14 @@
 /**
- * RAY[32]: generate every picture and scroll film on Higgsfield from higgsfield/shots.mjs.
+ * RAY[32]: generate every picture on Higgsfield from higgsfield/shots.mjs.
  *
  *   node higgsfield/generate.mjs                    plan only: what would run, what it costs, current balance (free)
- *   node higgsfield/generate.mjs images --go        make the pictures      (also: films, or single ids)
- *   node higgsfield/generate.mjs f-red --go --force re-roll one            (the old file is kept as f-red_v1.png)
- *   node higgsfield/generate.mjs films --draft --go small, cheap drafts    (in higgsfield/renders/drafts, to look at)
+ *   node higgsfield/generate.mjs images --go        make the pictures      (or single ids)
+ *   node higgsfield/generate.mjs x-one-face --go --force   re-roll one     (the old file is kept as x-one-face_v1.png)
  *
- * A film that has a draft is finished from it: the same movement again, in full size. So look at every draft first.
- *
- * Stage 1: portraits and places. Stage 2: masks and radiographs, edited from the portraits. Stage 4: the films,
- * each starting on its still. Needs the Higgsfield CLI, logged in. Every job is recorded in
- * higgsfield/manifest.json (job ids only, never the download links).
+ * Stage 1: portraits. Stage 2: masks and radiographs, edited from the portraits. The generator can also make films
+ * (stage 4, first a cheap draft with --draft, then the same movement in full size); at the moment the list has none.
+ * Needs the Higgsfield CLI, logged in. Every job is recorded in higgsfield/manifest.json (job ids only, never the
+ * download links).
  */
 import fs from 'node:fs';
 import path from 'node:path';

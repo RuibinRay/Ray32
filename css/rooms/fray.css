@@ -1,3 +1,9 @@
 .yarn-dock { left: 50%; bottom: calc(var(--strip) + var(--edge)); transform: translateX(-50%); gap: 10px; width: max-content; }
-.yarn-dock .chip:disabled { opacity: .74; box-shadow: none; background: none; cursor: default; }
+.yarn-dock .chip { background: rgb(205 194 177 / .72); }   /* the loose thread passes behind the buttons, too */
+@media (hover: hover) { .yarn-dock .chip:hover:not(:disabled) { background: rgb(222 213 198 / .86); } }
+.yarn-dock .chip:disabled { opacity: .78; box-shadow: none; cursor: default; }
 @media (max-width: 720px) { .yarn-dock { bottom: auto; top: 74px; } }
+/* on a phone the loose thread passes behind the menu while it comes out and goes back in */
+@media (max-width: 540px) { .room[data-room=fray] .top::after { content: ''; position: absolute; z-index: -1; right: 0; top: 0; width: 230px; height: 62px; background: linear-gradient(rgb(196 184 166 / .74), rgb(196 184 166 / .62) 62%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px); mask-image: linear-gradient(90deg, transparent, #000 44px); } }
+@media (min-width: 541px) and (max-width: 720px) and (max-height: 480px) { .yarn-dock { top: auto; bottom: calc(var(--strip) + 11px); } }   /* a small phone on its side: between the title and the way on */
+@media (min-width: 541px) and (max-width: 720px) and (min-height: 341px) and (max-height: 480px) { .room[data-room=fray] .label .line { display: none; } }

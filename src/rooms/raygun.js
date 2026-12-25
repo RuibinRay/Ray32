@@ -6,7 +6,7 @@
  */
 import { Stage, calm, params, store } from '../engine/stage.js';
 import { context, Program, texture, pass, target, GLSL } from '../engine/gl.js';
-import { room, start, el } from '../engine/frame.js';
+import { room, start, el, reading } from '../engine/frame.js';
 import { layout, GLYPHS } from '../glyphs.js';
 import { TAU, clamp, lerp, damp, smooth, rng, ease } from '../engine/math.js';
 
@@ -241,7 +241,7 @@ start(() => {
     if (mode === 'play' && !tally.told && foes.some((f) => f.kind === 'shield')) { tally.told = true; hint('A shield is open at the back.'); } const p = clamp(1 - left / GAME), most = lerp(4, small ? 7 : 10, p); spawnIn -= dt; if (spawnIn > 0 || foes.length >= most) return; spawnIn = lerp(1.35, .5, p) * (.7 + r() * .6); const has = (k) => foes.some((f) => f.kind === k), w = [['plain', 5], ['thief', has('thief') ? 0 : 3], ['split', p > .08 ? 2 : 0], ['shield', p > .2 ? 1.8 : 0], ['gold', p > .12 && !has('gold') ? .8 + p : 0]]; let sum = 0; for (const q of w) sum += q[1]; let v = r() * sum; for (const q of w) if ((v -= q[1]) < 0) { if (!spawn(q[0])) spawn('plain'); break; }
   };
   const held = new Set(); addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('#how:popover-open')) return; const onButton = /^(BUTTON|A|INPUT)$/.test(document.activeElement?.tagName);
+    if (e.metaKey || e.ctrlKey || e.altKey || reading()) return; const onButton = /^(BUTTON|A|INPUT)$/.test(document.activeElement?.tagName);
     if (/^Arrow(Left|Right)$/.test(e.key)) { held.add(e.key); idle = 0; e.preventDefault(); }
     if ((e.key === ' ' && !onButton) || e.key === 'ArrowUp') { e.preventDefault(); if (e.repeat) return; if (mode === 'demo' || (mode === 'over' && card > .6)) begin(); hold = 0; held.add('fire'); }
   }); addEventListener('keyup', (e) => { held.delete(e.key); if (e.key === ' ' || e.key === 'ArrowUp') held.delete('fire'); }); addEventListener('blur', () => held.clear());

@@ -3,7 +3,7 @@
  * which stretch of each line it is standing in, fill the rest with words, and let every word slide to its new place.
  */
 import { Stage, calm, CAP, store, warming } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
+import { room, start, el, typeset, notch } from '../engine/frame.js';
 import { Cat, CatView } from '../engine/cat.js';
 import { clamp, lerp, damp, smooth, rng, TAU } from '../engine/math.js';
 
@@ -25,7 +25,7 @@ start(async () => {
   const { ui, sound, hint, stage: host } = room(), bare = document.documentElement.classList.contains('clean');
   /* the real text, for reading aloud and for finding: the canvas shows its own copy */
   ui.append(el('article', { className: 'sr' }, el('h2', {}, TITLE), ESSAY.map((p) => el('p', {}, p))));
-  await Promise.race([Promise.all([`400 18px ${FACE}`, `500 90px ${FACE}`].map((f) => document.fonts.load(f, 'Nobody'))), new Promise((r) => { addEventListener('load', () => r(), { once: true }); if (!CAP) document.fonts.ready.then(r); })]).catch(() => {});
+  await typeset([[`400 18px ${FACE}`, 'Nobody'], [`500 90px ${FACE}`, 'Nobody']]);
 
   const stage = new Stage({ dpr: 2, budget: 9, min: .7 }), cv = stage.canvas, g = cv.getContext('2d'), P = stage.pointer, dice = rng(5); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'A black cat walks through the essay and the words make way for it.');
   const S = { w: 0, h: 0, pr: 1, one: false, s: 1.15 }, F = { fs: 18, lh: 26, sp: 4, big: 90 }, G = { cols: [], top: 0, head: 0, kmin: 0, floor: 0, fx0: 0, fx1: 0 }, page = { from: 0, end: 0, n: 1, i: 0 };
@@ -38,12 +38,12 @@ start(async () => {
 
   /* the page: how many columns, how large the type, where every line stands */
   function plan(fs) {
-    const { w, h, one, low } = S, edge = one ? 16 : bare ? 40 : clamp(w * .022, 16, 32), nc = one ? 1 : w >= 1180 ? 3 : 2, gut = one ? 0 : bare ? 36 : 40, cw = (w - edge * 2 - gut * (nc - 1)) / nc;
-    F.fs = fs; F.lh = Math.round(fs * 1.43); F.big = one ? Math.min(39, w * .1) : bare ? 75 : low ? Math.min(w * .062, h * .135) : clamp(w * .074, 54, 220); G.head = one ? 150 : bare ? 92 : (low ? 62 : 84) + F.big * .66; G.top = Math.round(G.head + (one ? 40 : F.lh * 1.3 + F.big * .2));
-    G.cols = Array.from({ length: nc }, (_, i) => { const end = one ? h - 218 : bare ? h - 22 : low ? h - (i === 0 ? 194 : 88) : i === 0 ? h - 284 : h - 116; return { x: edge + i * (cw + gut), w: cw, n: Math.max(3, Math.floor((end - G.top) / F.lh) + 1) }; });
+    const { w, h, one, low } = S, edge = one ? 16 : bare ? 40 : clamp(w * .022, 16, 32) + notch(), nc = one ? 1 : w >= 1180 ? 3 : 2, gut = one ? 0 : bare ? 36 : 40, cw = (w - edge * 2 - gut * (nc - 1)) / nc;
+    F.fs = fs; F.lh = Math.round(fs * 1.43); F.big = S.half ? 31 : one ? Math.min(39, w * .1) : bare ? 75 : low ? Math.min(w * .062, h * .135) : clamp(w * .074, 54, 220); G.head = S.half ? 130 : one ? 150 : bare ? 92 : (low ? 62 : 84) + F.big * .66; G.top = Math.round(G.head + (S.half ? 32 : one ? 40 : F.lh * 1.3 + F.big * .2));
+    G.cols = Array.from({ length: nc }, (_, i) => { const end = S.half ? h - 96 : one ? h - 218 : bare ? h - 22 : low ? h - (i === 0 ? 194 : 88) : i === 0 ? h - 284 : h - 116; return { x: edge + i * (cw + gut), w: cw, n: Math.max(3, Math.floor((end - G.top) / F.lh) + 1) }; });
     if (low && h - 194 - G.top < F.lh * 2) G.cols.shift(); /* a very flat window: the room's name needs the place of the first column */
     g.font = font(0); F.sp = g.measureText(' ').width * 1.04; for (const t of body) t.w = g.measureText(t.s).width; F.cap = (F.lh * 2 + fs * .66) / .66; g.font = font(1); { const over = g.measureText(TITLE).width / (w - edge * 2); if (over > 1) { F.big = Math.floor(F.big / over * 10) / 10 - .2; g.font = font(1); } } F.bsp = g.measureText(' ').width; for (const t of title) t.w = g.measureText(t.s).width; g.font = font(2); cap.w = g.measureText(cap.s).width;
-    S.cw = cw; S.edge = edge; S.rows = Math.max(...G.cols.map((c) => c.n)); G.kmin = Math.max(1, Math.ceil(((one ? G.head + 8 : bare ? 20 : low ? 46 : 74) + 146 * S.s - G.top + fs * .57 + 2) / F.lh)); G.floor = one ? h - 214 : bare ? h - 8 : low ? h - 72 : h - 88; G.fx0 = one ? 16 : bare ? 40 : low ? 330 : 520; G.fx1 = w - (one ? 16 : bare ? 40 : 230);
+    S.cw = cw; S.edge = edge; S.rows = Math.max(...G.cols.map((c) => c.n)); G.kmin = Math.max(1, Math.ceil(((one ? G.head + 8 : bare ? 20 : low ? 46 : 74) + 146 * S.s - G.top + fs * .57 + 2) / F.lh)); G.floor = S.half ? h - 90 : one ? h - 214 : bare ? h - 8 : low ? h - 72 : h - 88; G.fx0 = one ? 16 : bare ? 40 : low ? 330 + notch() : 520; G.fx1 = w - (one ? 16 : bare ? 40 : 230 + notch());
   }
 
   /* which stretches of a line are taken. A line keeps its answer until the cat has really moved */
@@ -170,7 +170,7 @@ start(async () => {
   addEventListener('keydown', (e) => { if (e.target.closest('input,button,a') && (e.key === 'Enter' || e.key === ' ')) return; const x = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, y = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (x) run('key', (function* () { yield* walkTo(cat.x + x * 190, 150); cat.be('sit'); yield* wait(3); })()); else if (y) run('key', (function* () { yield* hopTo(cat.x + cat.facing * 40, nowRow() + y * 5); cat.be('sit'); yield* wait(3); })()); else if (e.key === 'p' || e.key === 'Enter') { stroke = 2; run('pet', pet()); } else return; P.idle = 0; });
 
   stage.onResize((w, h, pr) => {
-    const first = !S.w, k = first ? 0 : nowRow() / Math.max(1, S.rows), u = first ? 0 : cat.x / S.w; const low = w / h >= 1.25 && h <= 480 && !bare; /* a phone on its side */ Object.assign(S, { w, h, pr, low, one: w < 721 && !low }); cat.s = S.s = S.one ? .94 : bare ? 1.4 : S.low ? .66 : clamp(Math.min(w / 1200, h / 780), .95, 1.9);
+    const first = !S.w, k = first ? 0 : nowRow() / Math.max(1, S.rows), u = first ? 0 : cat.x / S.w; const half = w <= 540 && h <= 480 && !bare /* a phone that shows only half of the page */, low = w / h >= 1.25 && h <= 480 && !bare && !half; /* a phone on its side */ Object.assign(S, { w, h, pr, low, half, one: w < 721 && !low }); cat.s = S.s = S.one ? .94 : bare ? 1.4 : S.low ? .66 : clamp(Math.min(w / 1200, h / 780), .95, 1.9);
     HOLD.forEach((H) => { H.n = 0; }); was.fill(-1); away = true; page.from = page.i = 0; const max = S.one ? 17 : bare ? 18 : Math.round(clamp(Math.max(w * .0142, w * .0185 - 8.4), 16, 46) * 2) / 2, min = S.one ? 15.5 : bare ? 18 : 15.5; for (let fs = max; fs >= min; fs -= .5) { plan(fs); flow(); let used = page.end; if (used < N) continue; let last = 0; const t = body[N - 1]; last = t.row % 100 + G.cols.slice(0, Math.floor(t.row / 100)).reduce((a, c) => a + c.n, 0); if (last < G.cols.reduce((a, c) => a + c.n, 0) - (S.one ? 0 : 7)) break; }
     page.n = page.end >= N ? 1 : Math.ceil(N / (page.end * .9)); for (const t of all) { t.x = t.tx; t.y = t.ty; t.a = t.on ? 1 : 0; t.ga = 0; t.fall = 0; t.away = 0; t.r = 0; } away = false; tell();
     if (first) { cat.x = bare ? w * .13 : S.one ? w * .3 : G.cols[Math.min(1, G.cols.length - 1)].x + 60; cat.facing = 1; cat.snap('stand'); cat.y = ground(bare ? G.kmin + 5 : Math.min(G.kmin + 7, lowest(cat.x))); } else { cat.x = keep(u * w); cat.y = ground(clamp(Math.round(k * S.rows), G.kmin, Math.max(G.kmin, lowest(cat.x)))); cat.lift = 0; script = null; } px = cat.x; py = cat.y; dirty = true;
@@ -184,7 +184,7 @@ start(async () => {
 
   stage.run((dt, t) => {
     /* the dot is the pointer, as long as it is on the page */
-    dot.film = bare && t > 1.7 && t < 5.8; const mouse = !P.auto && P.user, on = dot.film || (mouse && !held && P.y > 70 && (P.type === 'mouse' ? P.inside : P.idle < 2.6) && !(P.x < 510 && P.y > S.h - 262 && !S.one) && !(S.one && P.y > S.h - 212)); const over = mouse && (P.inside || P.down) && cat.hit(P.x, P.y, 5), v = Math.hypot(P.dx, P.dy);
+    dot.film = bare && t > 1.7 && t < 5.8; const mouse = !P.auto && P.user, on = dot.film || (mouse && !held && P.y > 70 && (P.type === 'mouse' ? P.inside : P.idle < 2.6) && !(P.x < 510 && P.y > S.h - 262 && !S.one) && !(S.one && P.y > S.h - (S.half ? 92 : 212))); const over = mouse && (P.inside || P.down) && cat.hit(P.x, P.y, 5), v = Math.hypot(P.dx, P.dy);
     dot.on = damp(dot.on, on && !over ? 1 : 0, 14, dt); if (on) { dot.x = P.x; dot.y = P.y; } dot.hot = dot.film ? 0 : on && !over ? clamp(dot.hot + v * .012 - dt * .22) : Math.max(0, dot.hot - dt * 2); bored = Math.max(0, bored - dt - v * .004);
 
     /* hands */

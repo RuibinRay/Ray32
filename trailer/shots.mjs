@@ -40,8 +40,8 @@ export const SHOTS = {
   raytrace: { from: .35, each: `if(!f){const s=document.createElement('style');s.textContent='.rt-cast,.rt-spec{display:none!important}.on .rt-caret{opacity:1!important}.off .rt-caret{opacity:0!important}';document.head.append(s)}const q=document.documentElement.classList,w=t>=.5&&t<1.6;q.toggle('on',w&&!(Math.floor(t/.25+1e-6)&1));q.toggle('off',w&&!!(Math.floor(t/.25+1e-6)&1));return t<.5?2.34:t<1.65?.08:t<3?3.33:.8`, view: [1280, 566, 1.5], tall: { view: [540, 690, 2] } },
   /* from the desk through the glass to the door of number 32, half as fast again as the room does it */
   astray: { from: 1.4, each: '__cap.step(1,1/120)' },
-  /* the whole filmed flight in four seconds. Without ?film it is the computed one */
-  foray: { page: 'rooms/foray.html?film&v=2.05', from: 1.0 },
+  /* the whole flight in four seconds */
+  foray: { page: 'rooms/foray.html?v=2.05', from: 1.0 },
   /* upright the camera turns to each picture, and to the plaster while the pictures are gone. It changes sides on a beat, when it looks straight ahead */
   flight: { page: 'index.html', from: 0.2, until: '__home.row.ready', warm: true, each: FLIGHT, tall: { each: `__home.row.led=true;${FLIGHT};__home.row.turned=f>=240&&f<345?1:0` } },
 };

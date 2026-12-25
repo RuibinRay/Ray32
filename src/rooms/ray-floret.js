@@ -263,8 +263,9 @@ start(async () => {
     const up = lerp(0.24, 1.05, smooth(0, 0.9, sun.e)), a = (sun.x / W - 0.5) * 1.9; S.uFall.value.set(-Math.sin(a) * Math.cos(up), -Math.sin(up), Math.cos(a) * Math.cos(up)); S.uPtr.value.set((sun.x / W * 2 - 1) * W / H, 1 - sun.y / H * 2, (slow.x / W * 2 - 1) * W / H, 1 - slow.y / H * 2);
     S.uDisc.value.set(sun.x / W * 2 - 1, 1 - sun.y / H * 2, px / W * 2, px / H * 2);
     /* the words stand partly on the sky and partly on the grass, so each gets the ink that can be read there */
-    const sky = bright(c.top) * 0.9 + bright(c.edge) * 0.1, ground = bright(c.grass) * 0.5 + bright(c.shade) * 0.5, B = document.body, t1 = sky > 0.19 ? 'dark' : 'light', t2 = ground > 0.19 ? 'dark' : 'light'; if (B.dataset.ink !== t1) B.dataset.ink = t1; if (B.dataset.low !== t2) B.dataset.low = t2;
-    if (stage.frame % 6 === 0) { const safe = (a, ink) => { const l = bright(a), k = ink === 'dark' ? Math.max(1, 0.27 / l) : Math.min(1, 0.135 / l); return cssColor(a.map((v) => v * k)); }, turf = safe(c.grass.map((v, i) => lerp(c.shade[i], v, t2 === 'dark' ? 0.8 : 0.3)), t2), roof = safe(c.top, t1); if (turf !== sun.turf) B.style.setProperty('--turf', sun.turf = turf); if (roof !== sun.roof) B.style.setProperty('--roof', sun.roof = roof); }
+    const sky = bright(c.top) * 0.9 + bright(c.edge) * 0.1, ground = bright(c.grass) * 0.5 + bright(c.shade) * 0.5, B = document.body, dawn = stage.t < 1 && P.auto, t1 = dawn || sky > 0.19 ? 'dark' : 'light', t2 = dawn || ground > 0.19 ? 'dark' : 'light'; /* the sun rises in the first second: the words are for the day already */;
+    if (B.dataset.ink !== t1) B.dataset.ink = t1; if (B.dataset.low !== t2) B.dataset.low = t2;
+    if (stage.frame % 6 === 1) { const safe = (a, ink) => { const l = bright(a), k = ink === 'dark' ? Math.max(1, 0.27 / l) : Math.min(1, 0.135 / l); return cssColor(a.map((v) => v * k)); }, turf = safe(c.grass.map((v, i) => lerp(c.shade[i], v, t2 === 'dark' ? 0.8 : 0.3)), t2), roof = safe(c.top, t1); if (turf !== sun.turf) B.style.setProperty('--turf', sun.turf = turf); if (roof !== sun.roof) B.style.setProperty('--roof', sun.roof = roof); }
   }
 
   /* ---- every daisy makes up its own mind, a little late */
@@ -346,7 +347,8 @@ start(async () => {
   function noises() { if (!sound.on) return; wind ||= sound.bed({ type: 'lowpass', f: 420, q: 0.4 }); hum ||= sound.bed({ type: 'bandpass', f: 230, q: 14, wet: 0.1 }); const g = gust(1.5, 9); wind.level((0.018 + 0.055 * g) * (calm() ? 0.6 : 1)); wind.freq(360 + 700 * g); let near = 0; for (const b of bees) if (b.sit <= 0) near = Math.max(near, clamp(1 - Math.abs(b.at.z) / 12) * b.show); hum.level(0.10 * near); hum.freq(215 + 30 * Math.sin(stage.t * 9)); }
 
   stage.onResize(layout); P.x = W * 0.5; P.y = H * 0.2;
-  stage.auto = (t) => { const a = (t - 2.6) * 0.62, r = t % 10.13; return { x: W * (0.5 + 0.23 * Math.sin(a)), y: H * (0.17 + 0.31 * (1 - Math.cos(a))), down: (r > 3.1 && r < 3.2) || (r > 9.2 && r < 9.3) }; };
+  /* left alone, it stays out from behind the title: upright it sets above it, sideways it wanders on the right */
+  stage.auto = (t) => { const a = (t - 2.6) * 0.62, r = t % 10.13, z = zones[0], deep = z && H > W ? clamp((z[1] - 40) / H, 0.5, 0.79) : 0.79, aside = z && H <= W ? clamp((z[2] + 46) / W - 0.27, 0, 0.17) : 0; return { x: W * (0.5 + aside + 0.23 * Math.sin(a)), y: H * (0.17 + (deep - 0.17) / 2 * (1 - Math.cos(a))), down: (r > 3.1 && r < 3.2) || (r > 9.2 && r < 9.3) }; };
   /* the graphics card builds all shaders at the same time while the page stays alive */
   renderer.setRenderTarget(shade); const first = renderer.compileAsync(casts, camera); renderer.setRenderTarget(null); await Promise.all([first, renderer.compileAsync(scene, camera)]);
   let airT = 0; if (CAP) window.__ready = true;

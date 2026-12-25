@@ -11,7 +11,7 @@
 @media (hover: hover) { .cast-visit:hover { background: #fff; } }
 @media (max-width: 1180px) and (min-width: 721px) { .cast-side { display: none; } }
 @media (max-width: 720px) {
-  .cast-dock { bottom: auto; top: 74px; left: var(--edge); right: var(--edge); transform: none; align-items: center; gap: 10px; justify-content: space-between; }
+  .cast-dock { bottom: auto; top: 74px; left: var(--side); right: var(--side); transform: none; align-items: center; gap: 10px; justify-content: space-between; }
   .cast-side { justify-items: end; }
   .cast-count { font-size: 13.5px; padding: 10px 12px; }
   .cast .chip { min-height: 40px; padding: 0 12px; font-size: 13.5px; }

@@ -196,7 +196,6 @@ start(async () => {
   const stage = new Stage({ dpr: 2, budget: 3.2, min: 0.45 }), gl = context(stage.canvas), P = stage.pointer, C = [0, 1.36, 0], RI = 0.985;
   const chip = String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)), lo = params.get('q') === 'low' || (params.get('q') !== 'high' && !CAP && (/intel|mali|adreno|powervr|swiftshader|llvmpipe|basic render/i.test(chip) || matchMedia('(pointer: coarse)').matches));
   stage.canvas.setAttribute('role', 'img'); stage.canvas.setAttribute('aria-label', 'A plasma globe in a dark room. Touch the glass, or use the arrow keys, and the arcs come to your finger.'); stage.canvas.tabIndex = 0;
-  if (!CAP) Object.assign(stage.canvas.style, { opacity: 0, transition: 'opacity 1.2s' });
   const pr = await brew(gl, { glyph: GLYPH, shape: SHAPE(lo), light: LIGHT(lo), globe: GLOBE(lo), down: DOWN, up: UP, grade: GRADE, edges: EDGES }), spark = new Program(gl, SPARK, SPARK_V);
   const outline = segments('RAY'), glyph = target(gl, 1024, 512); pass(gl, pr.glyph, { uSeg: outline.data, uCount: outline.ends, uRes: [1024, 512] }, glyph);
 
@@ -321,5 +320,5 @@ start(async () => {
     buzz(1, Math.max(fingers[0].on * fingers[0].hold, fingers[1].on * fingers[1].hold));
   };
   window.__room = { ready: performance.now(), get: () => ({ chip, lo, count, taps: tap.size, auto: P.auto, grabbed: [0, 1].map((k) => fil.filter((f) => f.grab > 0.5 && f.fin === k).length), on: fingers.map((f) => [f.on, f.hold]) }), set: (o) => { if (o.gas) pick(o.gas); } };
-  stage.run(frame); window.__ready = true; stage.canvas.style.opacity = 1;
+  stage.run(frame); window.__ready = true;
 });

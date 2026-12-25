@@ -66,7 +66,7 @@ export function pointer(t) {
   const h = b[0] - a[0], u = clamp((t - a[0]) / h), u2 = u * u, u3 = u2 * u, at = (q) => (2 * u3 - 3 * u2 + 1) * a[q] + (u3 - 2 * u2 + u) * h * slope[i][q - 1] + (3 * u2 - 2 * u3) * b[q] + (u3 - u2) * h * slope[i + 1][q - 1]; return [at(1), at(2), a[3]];
 }
 /* how far down the page FORAY is: the pointer holds the scroll bar */
-export const BARS = { x: .952, y0: .10, y1: .88, s0: .12, s1: 7.3 }, scrolled = (t) => t < .4 ? 0 : clamp((pointer(4 + t)[1] - BARS.y0) / (BARS.y1 - BARS.y0));
+export const BARS = { x: .952, y0: .10, y1: .88, s0: .12, s1: 7.06 }, scrolled = (t) => t < .4 ? 0 : clamp((pointer(4 + Math.min(t, 4.6))[1] - BARS.y0) / (BARS.y1 - BARS.y0)); /* let go at 4.6: from there on it stays where it is */
 
 /* ---- the takes. from: seconds into the room's clock. before: runs every tenth of a second until then. each: runs before every picture, and a number it returns is the speed of the room.
    late: the room is on its own until the cut. auto: also after it. lead: where the pointer waits before the cut. w, h: size of the page's window, when its floor should lie above the sentence or its middle beside it.
@@ -75,7 +75,7 @@ const once = (code) => `if(!window.__g){window.__g=1;${code}}`, ease = 'const e=
 const first = [...[0, 4, 8, 12].map((i) => [0, i]), ...[2, 6, 10, 14].map((i) => [2, i])], both = [...first, [4, 0, 1], [4, 3, 8], [4, 6, 5], [4, 11, 3], [3, 4], [3, 12], [5, 8, 1], [6, 14, 7]], beat = (b) => `__room.load({name:'Yours',tempo:120,swing:50,kit:__room.song.kit,key:'B minor',chords:[1,6,3,7],beat:${b}})`;
 const TAKES = {
   'x-ray': { from: 2.2, before: 'if(!window.__g&&window.__xray){window.__g=1;__xray.go(3)}' },
-  foray: { from: .2, page: 'rooms/foray.html?film', each: (n, fps) => `__foray.seek([${Array.from({ length: n }, (_, f) => (BARS.s0 + (BARS.s1 - BARS.s0) * scrolled(f / fps)).toFixed(4)).join()}][f])` },
+  foray: { from: .2, page: 'rooms/foray.html', each: (n, fps) => `__foray.seek([${Array.from({ length: n }, (_, f) => (BARS.s0 + (BARS.s1 - BARS.s0) * scrolled(f / fps)).toFixed(4)).join()}][f])` },
   raymarch: { from: 2.5 }, rayleigh: { from: 2.6 }, rayon: { from: 1.2 }, stray: { from: 1.5, h: 644 },
   /* two toys, so that the third drawing wakes up soon, and less waiting for it */
   crayon: { from: 1.2, late: 1, before: `if(t>1)${once('__room.toys.pop()')}`, each: 'return t<1.17?1:t<1.51?3.4:t<2.2?2:1' },

@@ -1,29 +1,68 @@
 /* the homepage */
+/* A phone's address bar comes and goes, and the window grows and shrinks with it. The picture is as tall as the window ever gets (100vh);
+   words and buttons keep to the part that is always there (--sure). --bar is what lies between */
 .home { --bg: #fff; background: #000; }
 .home[data-ink=light] { --ink: #fff; }
 #walk { position: relative; }
-#pin { position: sticky; top: 0; height: 100svh; overflow: hidden; background: #000; }
+.js #walk { height: calc(var(--way) * 100vh); }   /* its full length from the first paint on (src/home/way.js) */
+#pin { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #101012; }
+/* the word before the light comes in, as shapes inside the page (tools/home.mjs): in the place and the size of the first drawn picture (src/home/prism.js), which comes up over it */
+#dawn { position: absolute; left: 50%; top: calc(.5 * var(--sure)); width: min(74%, .46 * var(--sure) * var(--r)); height: auto; transform: translate(-50%, -53%); overflow: visible; }
+/* In a wide, low window the beam of light would run through the sentence at the foot. The word stands further left there, just far enough for the beam to pass above it.
+   The drawn picture reads its place from here (place in src/home.js). --one: one of the word's hundred units, --foot: how tall the sentence is, 23 degrees: how steep the beam gets */
+.home { --say: clamp(21px, 2.05vw, 31px); --foot: calc(2.6 * var(--say)); }
+@media (orientation: landscape) {
+  #dawn { --one: min(74% / 241, .0046 * var(--sure)); left: calc(50% - clamp(0px, 50% - var(--side) + 9.5 * var(--one) + (var(--strip) + 1.1 * var(--edge) + var(--foot) + 9px - 5.7 * var(--one) - .5 * var(--sure)) / .4228, max(0px, 50% - var(--side) - 120.5 * var(--one)))); }
+}
+#dawn .rim path { stroke-width: 3.4px; vector-effect: non-scaling-stroke; }
+@media (orientation: portrait) { #dawn { width: 88%; transform: translate(-50%, -62%); } }
+/* you come back into the middle of the walk: until the picture is drawn, the window has the colour of the hall (the script in the head of the page) */
+.back #dawn { visibility: hidden; } .back .home:not(.lit) #intro { display: none; }
+.back .home:not(.lit), .back .home:not(.lit) #pin { background: var(--stood); }
+.back[data-ink=dark] .home:not(.lit) { --ink: #101114; }
+.lit #dawn { visibility: hidden; transition: visibility 0s 1s; }   /* the drawn one stands in its place by then, and nothing may ever shine through from behind */
+.cap #dawn { display: none; }
+#pin .low { position: absolute; top: 0; left: 0; height: var(--sure); visibility: hidden; pointer-events: none; }
 #pin #stage { position: absolute; inset: 0; }
 #pin canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-#intro { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(var(--strip) + var(--edge) * 1.1); display: flex; justify-content: space-between; align-items: end; gap: 30px; color: #fff; pointer-events: none; }
+/* the walk without 3D graphics (src/home/plain.js) */
+.flat, .flat .light, .flat .wall { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.flat .light { background: #101114; }
+.flat .grey { fill: #505156; } .flat .glass { fill: #24262c; stroke: #9da3b0; stroke-width: 1.2; }
+.flat .beam { fill: none; stroke: #fff; stroke-width: 2.2; stroke-dasharray: 1; animation: beam 1.05s linear both; }
+.flat .fan { animation: fan .5s 1.05s var(--out) both; }
+@keyframes beam { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fan { from { opacity: 0; } to { opacity: 1; } }
+.calm .flat .beam, .calm .flat .fan { animation: none; }
+.flat .print { position: absolute; background: #6d6f76 no-repeat; background-size: calc(25600% / 31) calc(8000% / 19); box-shadow: 0 10px 26px rgb(16 17 20 / .34); }
+.flat .print video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.xray .flat { filter: invert(1) hue-rotate(180deg); }
+@media (orientation: landscape) { .plain #intro .go { mix-blend-mode: normal; padding: 9px 18px; border-radius: 999px; background: #101114; text-decoration: none; } }   /* the colours run through under it */
+
+#intro { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--bar) + var(--strip) + var(--edge) * 1.1); display: flex; justify-content: space-between; align-items: end; gap: 30px; color: #fff; pointer-events: none; }
 #intro p, #intro .go { mix-blend-mode: difference; }
-#intro p { font-size: clamp(21px, 2.05vw, 31px); line-height: 1.3; font-weight: 500; letter-spacing: -.01em; max-width: 25em; }
+#intro p { font-size: var(--say); line-height: 1.3; font-weight: 500; letter-spacing: -.01em; max-width: 25em; }
 #intro .go { position: relative; pointer-events: auto; flex: none; display: inline-flex; align-items: center; gap: 10px; font-weight: 500; font-size: 17px; color: #fff; }
 #intro .go::after { content: ''; position: absolute; inset: -12px -14px; }
 #intro .go svg { width: 13px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; animation: nod 2.4s var(--soft) infinite; }
 @keyframes nod { 0%, 55%, 100% { transform: none; } 75% { transform: translateY(6px); } }
 .calm #intro .go svg { animation: none; }
+/* beside the sentence the colours run through under it: there it has a ground of its own, like the button in the halls */
+@media (min-width: 721px) and (orientation: landscape), (min-width: 541px) and (max-height: 480px) and (orientation: landscape) { #intro .go { mix-blend-mode: normal; padding: 9px 18px; border-radius: 999px; background: #101114; text-decoration: none; } }
 
-#caption { position: absolute; inset: auto var(--edge) calc(var(--strip) + var(--edge) * .8); color: #101114; visibility: hidden; opacity: 0; transition: opacity .4s, visibility 0s .4s; pointer-events: none; }
+#caption { position: absolute; inset: auto var(--side) calc(var(--bar) + var(--strip) + var(--edge) * .8); color: #101114; visibility: hidden; opacity: 0; transition: opacity .4s, visibility 0s .4s; pointer-events: none; }
 #caption.on { visibility: visible; opacity: 1; transition: opacity .5s; }
 #roll .roll { display: block; overflow: visible; fill: currentColor; }
-#roll .row path { transform: translateY(var(--from, 115%)); transition: transform .62s var(--out), visibility 0s .62s; transition-delay: var(--d); transform-box: view-box; visibility: hidden; }
-#roll .row.on path { transform: none; visibility: visible; transition: transform .62s var(--out); transition-delay: var(--d); }
-#roll .row.out path { transform: translateY(var(--to, -115%)); visibility: visible; transition: transform .42s var(--in); transition-delay: 0s; }
+/* --at: the side a word waits on, 1 below and -1 above.  --go: how far it has to roll until its line is empty */
+#roll .row path { transform: translateY(calc(var(--at, 1) * var(--go, 115px))); visibility: hidden; }
+#roll .row.on path { transform: none; visibility: visible; transition: transform .62s var(--out) var(--d); }
+#roll .row.out path { transition: transform .42s var(--in), visibility 0s .42s; }
 .calm #roll .row path { transition-duration: .01s; transition-delay: 0s; }
 #caption .foot { margin-top: clamp(12px, 1.6vw, 22px); display: flex; justify-content: space-between; align-items: center; gap: 24px; }
-#line { font-size: clamp(18px, 1.55vw, 23px); line-height: 1.3; font-weight: 500; max-width: 36em; }
+/* one to three lines on a phone: it always has the height of the longest one, or R, A and Y would jump from room to room */
+#caption .say { display: grid; align-items: end; } #caption .say > *, #caption .all > p { grid-area: 1 / 1; } #caption .all { display: grid; visibility: hidden; }
+#caption .say p { font-size: clamp(18px, 1.55vw, 23px); line-height: 1.3; font-weight: 500; max-width: 36em; }
 #caption .btn { pointer-events: auto; --ink: #101114; --bg: #fff; }
 
 .home .spectrum a::before { background: #101114; }
@@ -35,8 +74,8 @@
 .home .top.away:focus-within { transform: none; }
 
 /* the list: the three letters stand on top of each other in one beam */
-#all { position: relative; z-index: 2; background: #fff; color: #101114; --ink: #101114; padding: clamp(80px, 11vw, 170px) var(--edge) clamp(70px, 9vw, 140px); overflow: clip; --u: calc((100vw - 2 * var(--edge)) * .70 / 1700); }
-#all .beam { position: absolute; top: 0; bottom: 0; left: calc(var(--edge) + var(--lead) * var(--u) - 7 * var(--u)); width: calc(var(--rayw) * var(--u) + 14 * var(--u)); background: var(--down); }
+#all { position: relative; z-index: 2; background: #fff; color: #101114; --ink: #101114; padding: clamp(80px, 11vw, 170px) var(--side) clamp(70px, 9vw, 140px); overflow: clip; --u: calc((100vw - 2 * var(--side)) * .70 / 1700); }
+#all .beam { position: absolute; top: 0; bottom: 0; left: calc(var(--side) + var(--lead) * var(--u) - 7 * var(--u)); width: calc(var(--rayw) * var(--u) + 14 * var(--u)); background: var(--down); }
 #all h2 { position: relative; font-size: clamp(30px, 3.4vw, 54px); max-width: 13em; margin-bottom: clamp(44px, 5vw, 80px); padding-left: calc((var(--lead) + var(--rayw) + 40) * var(--u)); max-width: none; }
 #all li { position: relative; }
 #all li a { display: grid; grid-template-columns: calc(1700 * var(--u)) 1fr; align-items: center; gap: 24px; text-decoration: none; padding: calc(9.5 * var(--u)) 0; }
@@ -50,7 +89,7 @@
 @media (max-width: 720px), (orientation: portrait) {
   #intro { flex-direction: column; align-items: start; gap: 18px; }
   #caption .foot { align-items: end; }
-  #all { --u: calc((100vw - 2 * var(--edge)) / 1700); }
+  #all { --u: calc((100vw - 2 * var(--side)) / 1700); }
   #all h2 { padding-left: 0; }
   #all li a { display: block; padding: 10px 0 12px; }
   #all li .word { height: calc(100 * var(--u)); }
@@ -58,16 +97,16 @@
 }
 
 /* ---- the film, the credits, the closing picture */
-#film { position: relative; z-index: 2; background: #000; color: #fff; padding: 0 var(--edge) clamp(60px, 8vw, 120px); --u: calc((100vw - 2 * var(--edge)) * .70 / 1700); --bl: calc(var(--edge) + var(--lead) * var(--u) - 7 * var(--u)); --bw: calc(var(--rayw) * var(--u) + 14 * var(--u)); --fw: min(100vw - 2 * var(--edge), (100svh - 90px) * 16 / 9); --fl: calc((100vw - var(--fw)) / 2); }
-#film .throw { position: relative; top: -1px; height: clamp(170px, 26vw, 420px); margin: 0 calc(-1 * var(--edge)); clip-path: polygon(var(--bl) 0, calc(var(--bl) + var(--bw)) 0, calc(var(--fl) + var(--fw)) 100%, var(--fl) 100%); background: linear-gradient(180deg, var(--violet) 0, color-mix(in oklab, var(--violet) 46%, #000) 46%, color-mix(in oklab, var(--violet) 26%, #000) 100%); }
-#film figure { position: relative; width: var(--fw); margin: 0 auto; aspect-ratio: 16/9; background: #0b0c10; overflow: hidden; }
+#film { position: relative; z-index: 2; background: #000; color: #fff; padding: 0 var(--side) clamp(60px, 8vw, 120px); --u: calc((100vw - 2 * var(--side)) * .70 / 1700); --bl: calc(var(--side) + var(--lead) * var(--u) - 7 * var(--u)); --bw: calc(var(--rayw) * var(--u) + 14 * var(--u)); --fw: min(100vw - 2 * var(--side), (var(--sure) - 90px) * 16 / 9); --fl: calc((100vw - var(--fw)) / 2); }
+#film .throw { position: relative; top: -1px; height: clamp(170px, 26vw, 420px); margin: 0 calc(-1 * var(--side)); clip-path: polygon(var(--bl) 0, calc(var(--bl) + var(--bw)) 0, calc(var(--fl) + var(--fw)) 100%, var(--fl) 100%); background: linear-gradient(180deg, var(--violet) 0, color-mix(in oklab, var(--violet) 46%, #000) 46%, color-mix(in oklab, var(--violet) 26%, #000) 100%); }
+#film figure { position: relative; width: var(--fw); margin: 0 auto; aspect-ratio: 16/9; background: #0b0c10 var(--wide) center / 100% 100% no-repeat; overflow: hidden; }
 #film video { width: 100%; height: 100%; object-fit: cover; }
 #film .play { position: absolute; inset: 0; width: 100%; display: flex; align-items: end; gap: 16px; padding: clamp(18px, 2.4vw, 36px); font-size: clamp(22px, 2.5vw, 40px); font-weight: 700; letter-spacing: -.015em; line-height: 1; color: #fff; text-align: left; background: linear-gradient(180deg, transparent 62%, rgb(0 0 0 / .55)); }
 #film .play svg { height: .82em; width: auto; fill: currentColor; transition: transform .4s var(--out); }
 @media (hover: hover) { #film .play:hover svg { transform: translateX(6px); } }
 #film.on .play { display: none; }
 
-#made { position: relative; z-index: 2; background: #000; color: #fff; padding: clamp(30px, 5vw, 80px) var(--edge) clamp(70px, 9vw, 140px); }
+#made { position: relative; z-index: 2; background: #000; color: #fff; padding: clamp(30px, 5vw, 80px) var(--side) clamp(70px, 9vw, 140px); }
 #made h2 { text-align: center; font-size: clamp(30px, 3.4vw, 54px); margin-bottom: clamp(40px, 5vw, 76px); }
 #made dl { margin: 0 auto; max-width: 1180px; display: grid; gap: clamp(20px, 2vw, 30px); }
 #made dl > div { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 2.6vw, 40px); }
@@ -86,7 +125,7 @@ footer .end .glass { fill: rgb(255 255 255 / .07); stroke: #fff; stroke-width: .
 footer .end .beam { stroke: #fff; stroke-width: 7; fill: none; }
 footer .end .fan path { transition: opacity .25s; }
 @media (hover: hover) { footer .end .fan:hover a:not(:hover) path { opacity: .34; } }
-footer .row { display: flex; justify-content: space-between; gap: 24px; padding: clamp(24px, 3vw, 44px) var(--edge) 0; font-size: 16px; font-weight: 500; }
+footer .row { display: flex; justify-content: space-between; gap: 24px; padding: clamp(24px, 3vw, 44px) var(--side) 0; font-size: 16px; font-weight: 500; }
 footer nav { display: flex; gap: 24px; }
 footer .row a { text-decoration: none; }
 @media (hover: hover) { footer .row :is(a, button):hover { text-decoration: underline; } }
@@ -102,8 +141,7 @@ footer .row a { text-decoration: none; }
 .xray footer .end :is(.solid, .fan path) { fill: none; stroke: #bcd6ff; stroke-width: .9; }
 
 @media (max-width: 720px), (orientation: portrait) {
-  #film { --u: calc((100vw - 2 * var(--edge)) / 1700); --fw: min(100vw - 2 * var(--edge), (100svh - 110px) * 9 / 16); }
-  #film figure { aspect-ratio: 9/16; }
+  #film { --u: calc((100vw - 2 * var(--side)) / 1700); }
   #made h2 { text-align: left; }
   #made dl > div { grid-template-columns: 1fr; gap: 3px; }
   #made dt { text-align: left; padding: 0; }
@@ -111,4 +149,21 @@ footer .row a { text-decoration: none; }
   footer .row { flex-wrap: wrap; }
   footer .end { height: 46vw; }
 }
+/* the upright film. src/home.js says which of the two it is, so that the frame always has the shape of its film, also while a phone is turned */
+#film.tall { --fw: min(100vw - 2 * var(--side), (var(--sure) - 110px) * 9 / 16); }
+#film.tall figure { aspect-ratio: 9/16; background-image: var(--tall); }
 @media (hover: none) { #made .through p { display: none; } }
+/* for browsers that cannot mix colours yet: iPhones before iOS 16.2, Safari 15 on a Mac */
+@supports not (color: color-mix(in oklab, red, red)) {
+  #film .throw { background: linear-gradient(rgb(0 0 0 / 0) 0, rgb(0 0 0 / .54) 46%, rgb(0 0 0 / .74) 100%), var(--violet); }
+}
+/* half a phone: a second app has the rest of the screen */
+@media (max-width: 540px) and (max-height: 480px) {
+  .home { --say: clamp(14px, 4.2vw, 15px); }
+  .home #intro .go { position: absolute; right: 0; bottom: -1px; gap: 6px; padding: 1px 8px; line-height: 1.3; border-radius: 999px; background: #101114; mix-blend-mode: normal; text-decoration: none; font-size: var(--say); }   /* at the end of the second line, so that the beam of light passes above both */
+}
+.home:not([data-ink=light]) .top { --ink: #000; }   /* over the shaded edge of a ceiling the ink of the page is just too pale */
+/* a phone on its side: the two sentences stand small under the word, the way in beside them */
+@media (min-width: 541px) and (max-height: 400px) and (orientation: landscape) { .home { --say: 15px; } #intro { flex-direction: row; align-items: end; gap: 24px; } #intro p { max-width: none; } }
+@media (min-width: 541px) and (max-width: 720px) and (min-height: 401px) and (max-height: 480px) and (orientation: landscape) { .home { --say: 17px; } #intro { flex-direction: row; align-items: end; gap: 24px; } #intro p { max-width: none; } }
+@media (max-width: 720px) and (min-height: 481px) and (orientation: landscape) { .home { --foot: calc(2.6 * var(--say) + 18px + 1.5 * 17px); } }   /* "Walk in" stands below the sentence */

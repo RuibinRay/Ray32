@@ -5,7 +5,9 @@
  */
 import { play } from '../engine/alive.js';
 import { THREE } from '../engine/three.js';
+import { unpack } from '../engine/older.js';
 import { ROOMS, N } from '../data.js';
+import { TINY } from './tiny.js';
 import { roomColor, clamp, lerp, smooth, damp } from '../engine/math.js';
 
 const TONE = `
@@ -78,7 +80,7 @@ export class Enfilade {
   /* the sculptures: shape, light and normals in one small file each, fetched a few rooms ahead */
   async _cast(i) {
     if (this.plaster[i] || !this.sculpt) return; this.plaster[i] = { state: 1 }; const id = ROOMS[i].id, q = this.sculpt.at[id]; if (!q) return;
-    const stream = (await fetch(`${this.base}assets/home/sculpt/${id}.bin`)).body.pipeThrough(new DecompressionStream('gzip')), buf = await new Response(stream).arrayBuffer(), n = q.n;
+    const { buffer: buf } = await unpack(await fetch(`${this.base}assets/home/sculpt/${id}.bin`), 'gzip'), n = q.n;
     const p0 = new Uint16Array(buf, 0, n * 3), d = new Uint16Array(buf, n * 6, q.t), c0 = new Uint8Array(buf, n * 6 + q.t * 2, n * 3), n0 = new Int8Array(buf, n * 9 + q.t * 2, n * 3);
     const pos = new Uint16Array(n * 4), col = new Uint8Array(n * 4), nor = new Int8Array(n * 4), idx = new Uint16Array(q.t);
     for (let k = 0; k < 3; k++) for (let j = 0, a = 0, b = 0, c = 0; j < n; j++) { pos[j * 4 + k] = a = (a + p0[k * n + j]) & 65535; col[j * 4 + k] = b = (b + c0[k * n + j]) & 255; nor[j * 4 + k] = c = ((c + n0[k * n + j]) << 24) >> 24; }
@@ -98,14 +100,20 @@ export class Enfilade {
     const m = this.m; this.sw = 2.5; this.sh = this.sw * 0.625; const M = 0.55; this.screen = [];
     const geo = new THREE.PlaneGeometry(this.sw + 2 * M, this.sh + 2 * M);
     const blank = new THREE.DataTexture(new Uint8Array([20, 20, 22, 255]), 1, 1); blank.needsUpdate = true; this.blank = blank;
+    /* until its own picture has come, every wall shows a tiny one, out of focus: all 32 are in one texture that is part of the script */
+    const tiny = { value: blank }, img = new Image(); img.src = TINY; img.decode().then(() => { const t = new THREE.Texture(img); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; tiny.value = t; }, () => {});
     for (let i = 0; i < N; i++) {
       const mat = this.raw(`in vec3 position; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; out vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
-        `in vec2 vP; uniform sampler2D uTex; uniform vec2 uHalf; uniform float uOn, uMirror, uWhite, uHot; uniform vec3 uCol;
+        `in vec2 vP; uniform sampler2D uTex; uniform vec2 uHalf; uniform float uOn, uMirror, uWhite, uHot; uniform vec3 uCol; uniform sampler2D uTiny; uniform vec2 uCell;
+         vec3 lin(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
+         vec3 at(vec2 p){ return texture(uTiny, (uCell + clamp(p, vec2(.5), vec2(31.5, 19.5)) / vec2(32., 20.)) / vec2(8., 4.)).rgb; }
+         vec3 soft(vec2 uv){ vec2 p = uv * vec2(32., 20.) - .5, i = floor(p), f = p - i, e = 1. - f, a = e * e * e / 6., b = 2. / 3. - .5 * f * f * (2. - f), d = f * f * f / 6., g = a + b, h = i - .5 + b / g, k = i + 1.5 + d / (1. - g);
+           return mix(mix(at(k), at(vec2(h.x, k.y)), g.x), mix(at(vec2(k.x, h.y)), at(h), g.x), g.y); }
          void main(){ vec2 q = abs(vP) - uHalf; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.);
-           if (d < 0.) { vec2 uv = vP / uHalf * .5 + .5; vec3 c = texture(uTex, uv).rgb; vec3 l = mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); l = mix(uCol * .10, l, uOn) * (1. + .10 * uHot); l = mix(l, vec3(1.6), uWhite);
+           if (d < 0.) { vec2 uv = vP / uHalf * .5 + .5; vec3 c = texture(uTex, uv).rgb, l = lin(c); if (uOn < .996) l = mix(lin(soft(uv)), l, uOn); l *= 1. + .10 * uHot; l = mix(l, vec3(1.6), uWhite);
              c = mix(l * 12.92, 1.055 * pow(max(l, 0.), vec3(1. / 2.4)) - .055, step(.0031308, l)); o = vec4(uMirror > .5 ? l : c, 1.); }
            else { vec2 p2 = abs(vP + vec2(0., .07)) - uHalf; float s = length(max(p2, 0.)); float a = .50 * exp(-s * 6.5) + .18 * exp(-s * 22.); o = vec4(uCol * .12, a * (1. - uWhite) * (1. - uMirror)); } }`,
-        { transparent: true, depthWrite: false, uniforms: { uTex: { value: blank }, uHalf: { value: new THREE.Vector2(this.sw / 2, this.sh / 2) }, uOn: { value: 0 }, uHot: { value: 0 }, uCol: { value: new THREE.Vector3(...this.color(i)) } } });
+        { transparent: true, depthWrite: false, uniforms: { uTex: { value: blank }, uHalf: { value: new THREE.Vector2(this.sw / 2, this.sh / 2) }, uOn: { value: 0 }, uTiny: tiny, uCell: { value: new THREE.Vector2(i % 8, 3 - Math.floor(i / 8)) }, uHot: { value: 0 }, uCol: { value: new THREE.Vector3(...this.color(i)) } } });
       const s = new THREE.Mesh(geo, mat); const panel = (m.W - m.DW) / 2; s.position.set(this.side(i) * (m.DW / 2 + panel / 2 - 0.02), 1.78, -i * m.pitch - m.D + 0.045); s.renderOrder = 2; this.world.add(s); this.screen.push({ mesh: s, i, base, state: 0 });
     }
   }
@@ -128,30 +136,34 @@ export class Enfilade {
     let v = this.videos.find((q) => q.i === i); if (v) return v;
     if (this.videos.length < 3) { const e = document.createElement('video'); Object.assign(e, { muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous', preload: 'auto' }); const t = new THREE.VideoTexture(e); t.colorSpace = THREE.NoColorSpace; v = { e, t, i: -1 }; this.videos.push(v); }
     else v = this.videos.filter((q) => Math.abs(q.i - this.near) > 1).sort((a, b) => Math.abs(b.i - this.near) - Math.abs(a.i - this.near))[0];
-    if (!v) return null; v.i = i; v.e.src = `${this.screen[i].base}assets/previews/${ROOMS[i].id}.mp4`; play(v.e); return v;
+    if (!v) return null; v.i = i; v.since = v.t.version; v.e.src = `${this.screen[i].base}assets/previews/${ROOMS[i].id}.mp4`; play(v.e); return v;
   }
 
-  resize(w, h, pr) { this.w = w; this.h = h; const W = Math.round(w * pr), H = Math.round(h * pr); this.u.uRes.value.set(W, H); this.refl.setSize(Math.max(2, W >> 1), Math.max(2, H >> 1)); this.portrait = h > w; }
+  /** low: the height the picture is composed for. Below it there is only more floor, for a phone whose address bar has slid away. */
+  resize(w, h, pr, low = h) { this.w = w; this.h = h; this.low = low; const W = Math.round(w * pr), H = Math.round(h * pr); this.u.uRes.value.set(W, H); this.refl.setSize(Math.max(2, W >> 1), Math.max(2, H >> 1)); this.portrait = h > w; this.under = 0.589; /* upright, a picture ends at this share of the window's height */ }
 
-  /** t: 0 is standing in room 0, 31 in the last one, beyond it the white room. look: pointer, -1 to 1. */
+  /**
+   * t: 0 is standing in room 0, 31 in the last one, 32 in the light behind it. look: pointer, -1 to 1.
+   * The page scrolls on a little after that. The camera must not: behind the light there is nothing, and nothing is black.
+   */
   update(dt, t, look, still = false) {
-    const raw = t; t = Math.max(0, t); const m = this.m, i = clamp(Math.floor(t), 0, N - 1), f = clamp(t - i, 0, 2), near = clamp(Math.round(t), 0, N - 1); this.near = near;
-    const e = f < 1 ? lerp(f, smooth(0, 1, f), 0.72) : f, z = -(i + e) * m.pitch - 0.18, aspect = this.w / this.h;
+    const raw = t; t = clamp(t, 0, N); const m = this.m, i = clamp(Math.floor(t), 0, N - 1), f = clamp(t - i, 0, 2), near = clamp(Math.round(t), 0, N - 1); this.near = near;
+    const e = f < 1 ? lerp(f, smooth(0, 1, f), 0.72) : f, z = -(i + e) * m.pitch - 0.18, aspect = this.w / this.low;
     this.lx = damp(this.lx ?? 0, look?.x ?? 0, 3.2, dt); this.ly = damp(this.ly ?? 0, look?.y ?? 0, 3.2, dt);
     /* lean towards the picture when standing still, back to the axis on the way. Upright, the X-ray turns to the plaster on the other side: the picture is gone then */
     this.turned = damp(this.turned ?? 0, this.portrait && this.through ? 1 : 0, 4.5, dt); const way = 1 - 2 * this.turned, s0 = way * this.side(i), s1 = way * this.side(Math.min(i + 1, N - 1)), stand = (a) => 1 - smooth(0.04, 0.42, a), lean = s0 * stand(f) + s1 * (1 - smooth(0.04, 0.42, 1 - Math.min(f, 1)));
     /* a doorway is 1.2 m to each side: a camera that steps further than that walks through the wall beside it, so upright it steps a little and turns more */
     this.arrive = this.led ? 1 : damp(this.arrive ?? 0, raw > -0.001 ? 1 : 0, raw > -0.001 ? 1.7 : 30, dt); const Q = this.lens ?? (this.portrait ? [0.98, 0.255] : [0.34, 0.035]), amt = Q[0] * this.arrive, yaw = Q[1] * this.arrive, last = clamp(N - t); const L = lean * Math.min(1, last);
-    this.cam.fov = this.portrait ? 62 : aspect < 1.35 ? 58 : 50; this.cam.aspect = aspect; this.cam.updateProjectionMatrix();
+    this.cam.fov = this.portrait ? 62 : aspect < 1.35 ? 58 : 50; this.cam.aspect = aspect; if (this.low < this.h) this.cam.setViewOffset(this.w, this.low, 0, 0, this.w, this.h); else this.cam.clearViewOffset();
     const lk = this.arrive; this.cam.position.set(L * amt + this.lx * 0.22 * lk, 1.6 + this.ly * 0.10 * lk, z); this.cam.rotation.set(this.ly * 0.02 * lk - Math.abs(L) * this.turned * 0.21, -L * yaw - this.lx * 0.045 * lk, 0, 'YXZ'); this.cam.updateMatrixWorld();
-    this.u.uEye.value.copy(this.cam.position); this.u.uT.value += dt; this.u.uWhite.value = smooth(N - 0.55, N + 0.35, t);
+    this.u.uEye.value.copy(this.cam.position); this.u.uT.value += dt; this.u.uWhite.value = smooth(N - 0.55, N + 0.35, raw);
     /* the torch hangs in the air between you and the far wall */
     const T = this.u.uTorch.value, reach = 2.75, h = Math.tan(this.cam.fov * Math.PI / 360) * reach, on = look && look.on && !still ? 1 : 0; this.tx = damp(this.tx ?? 0, look?.x ?? 0, 9, dt); this.ty = damp(this.ty ?? 0, look?.y ?? 0, 9, dt);
     { const v = new THREE.Vector3(this.tx * h * aspect, this.ty * h, -reach).applyMatrix4(this.cam.matrixWorld); T.set(v.x, v.y, v.z, T.w); } T.w = this.tw = damp(this.tw ?? 0, on * 0.9, 4, dt);
     for (let k = near - 1; k <= near + 4; k++) if (k >= 0 && k < N) this._cast(k);
     for (const k in this.plaster) { const p = this.plaster[k]; if (!p.mesh) continue; const d = k - t; p.mesh.visible = d > -1.1 && d < 7; const f = p.mesh.material.uniforms.uIn; f.value = damp(f.value, 1, 6, dt); }
     for (const s of this.screen) { const d = s.i - t; s.mesh.visible = d > -1.3 && d < 7; if (d > -2 && d < 5) this._poster(s); const on = s.state === 2 ? 1 : 0; const u = s.mesh.material.uniforms; u.uOn.value = damp(u.uOn.value, on, 5, dt); let tex = s.poster || this.blank;
-      if (!still && Math.abs(s.i - near) <= 1 && s.state === 2) { const v = this._play(s.i); if (v && v.i === s.i && v.e.readyState >= 2) tex = v.t; } u.uTex.value = tex; u.uHot.value = damp(u.uHot.value, this.hot === s.i ? 1 : 0, 8, dt); }
+      if (!still && Math.abs(s.i - near) <= 1 && s.state === 2) { const v = this._play(s.i); if (v && v.i === s.i && v.e.readyState >= 2 && (v.e.requestVideoFrameCallback ? v.t.version > v.since : v.e.currentTime > 0)) tex = v.t; /* not before the film has really shown something: a phone that saves power has no picture of it, and that would be a black one */ } u.uTex.value = tex; u.uHot.value = damp(u.uHot.value, this.hot === s.i ? 1 : 0, 8, dt); }
   }
   /** What the X-ray shows, in words. */
   facts(i) { const s = this.sculpt?.at?.[ROOMS[i].id]; return `${(this.m.pos.length / 9).toLocaleString('en')} triangles and one picture of light make this room and all the others.${s ? ` The plaster has ${(s.t / 3).toLocaleString('en')} more.` : ''}`; }

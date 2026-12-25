@@ -38,7 +38,7 @@ export class Prism {
   constructor(renderer) {
     this.r = renderer; this.angle = 0.38; this.flip = 1; this.first = Infinity; this.front = Infinity; this.reach = 900; this.exit = { x: 80, y: 52, red: -0.25, violet: -0.75 };
     const w = layout('RAY'), A = w.items[1].x; this.word = w; this.ax = A;
-    this.cx = w.width / 2 - A; this.view = { x: this.cx, y: 50, k: 1 };
+    this.cx = this.at = w.width / 2 - A; this.view = { x: this.cx, y: 50, k: 1 };
     this.pos = new Float32Array(MAXQ * 4 * 3); this.col = new Float32Array(MAXQ * 4 * 3); this.q = 0;
     const geo = (this.geo = new THREE.BufferGeometry()); const idx = new Uint16Array(MAXQ * 6);
     for (let i = 0; i < MAXQ; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
@@ -92,10 +92,12 @@ export class Prism {
     this.uLight.value = this.light.texture; this.uGlow.value = this.g3.texture;
   }
 
-  resize(w, h, pr) {
-    this.w = w; this.h = h; const W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr)); this.uRes.value.set(W, H); this.light.setSize(W, H);
+  /** low: the height the word is centred in, see Enfilade. left: where the word begins, in pixels; css/home.css knows (#dawn) */
+  resize(w, h, pr, low = h, left) {
+    this.w = w; this.h = h; this.low = low; const W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr)); this.uRes.value.set(W, H); this.light.setSize(W, H);
     for (const g of [this.g1, this.g2]) g.setSize(Math.ceil(W / 4), Math.ceil(H / 4)); for (const g of [this.g3, this.g4]) g.setSize(Math.ceil(W / 10), Math.ceil(H / 10));
-    this.portrait = h > w; this.fit = this.portrait ? (w * 0.88) / this.word.width : Math.min((w * 0.74) / this.word.width, (h * 0.46) / 100);
+    this.portrait = h > w; this.fit = this.portrait ? (w * 0.88) / this.word.width : Math.min((w * 0.74) / this.word.width, (low * 0.46) / 100);
+    this.at = left === undefined ? this.cx : (w / 2 - left) / this.fit - this.ax;
   }
 
   quad(a0, b0, b1, a1, c, k, z = 0) {
@@ -145,7 +147,7 @@ export class Prism {
     this.trace(this.angle, lerp(2.6, 3.4, p));
     const e = this.exit, mid = (e.red + e.violet) / 2, z = smooth(0, 1, p), far = 34; const fx = e.x + Math.cos(mid) * far, fy = e.y + Math.sin(mid) * far;
     const k = this.fit * Math.exp(Math.log(26) * z ** 1.5), m = 1 - (1 - z) ** 2.2; this.k = k;
-    this.view.x = lerp(this.cx, fx, m); this.view.y = lerp(this.portrait ? 38 : 47, fy, m);
+    this.view.x = lerp(this.at, fx, m); this.view.y = lerp(this.portrait ? 38 : 47, fy, m) - (this.h - this.low) / 2 / k;
     this.uView.value.set(this.view.x, this.view.y, 2 * k / this.w, 2 * k / this.h);
     this.geo.setDrawRange(0, this.q * 6); this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true;
   }

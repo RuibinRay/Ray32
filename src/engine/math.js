@@ -1,5 +1,7 @@
 /* Small maths shared by every room. */
 export const TAU = Math.PI * 2;
+/** a phone held upright, and everything as narrow: not one held sideways, which may be only 568 pixels wide */
+export const upright = (w, h) => w <= 540 || (w <= 720 && h > 480);
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const inv = (a, b, v) => clamp((v - a) / (b - a));

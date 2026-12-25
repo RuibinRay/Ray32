@@ -8,10 +8,10 @@ const P = []; for (const x of [-6.42, 6.42]) for (const z of [-4.62, 4.62]) P.pu
 for (let a = 30; a <= 150; a += 15) P.push([Math.cos(a / 57.296) * 6.6, .21 + Math.sin(a / 57.296) * 5.5, 0]);
 const out = { d: 30, x: 0, y: 0 };
 
-/** fov in radians, target as [x, y, z]. Returns distance and the shift in parts of the window. */
-export function fit(yaw, pitch, fov, target, w, h) {
-  const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch), k = h / 2 / Math.tan(fov / 2), tall = w <= 720, top = tall ? 138 : 88, low = h - (tall ? 236 : 92);
-  const left = (y) => (tall ? -.24 * w : lerp(.03 * w, Math.min(352, w * .3), smooth(h - 300, h - 235, y))), right = (y) => (tall ? 1.24 * w : lerp(.972 * w, w - 215, smooth(h - 150, h - 105, y)));
+/** fov in radians, target as [x, y, z], words: only on a phone held sideways, where the title, the way on and the switch end (tray.js). Returns distance and the shift in parts of the window. */
+export function fit(yaw, pitch, fov, target, w, h, words) {
+  const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch), k = h / 2 / Math.tan(fov / 2), tall = w <= 720 && !words, half = w <= 540 && h <= 480 /* a phone that shows only half of the page */, top = words ? 38 : half ? 122 : tall ? 138 : 88, low = h - (words ? 20 : half ? 90 : tall ? 236 : 92);
+  const left = (y) => (words ? lerp(.015 * w, words.lx, smooth(words.ly - 24, words.ly, y)) : tall ? -.24 * w : lerp(.03 * w, Math.min(352, w * .3), smooth(h - 300, h - 235, y))), right = (y) => (words ? Math.min(lerp(words.dx, .985 * w, smooth(words.dy, words.dy + 24, y)), lerp(.985 * w, words.nx, smooth(words.ny - 24, words.ny, y))) : tall ? 1.24 * w : lerp(.972 * w, w - 215, smooth(h - 150, h - 105, y)));
   const test = (d) => {
     let y0 = 1e9, y1 = -1e9; for (const q of P) { const a = q[0] - target[0], b = q[1] - target[1], c = q[2] - target[2], z = d - (a * sy * cp + b * sp + c * cy * cp); q.X = w / 2 + (a * cy - c * sy) / z * k; q.Y = h / 2 - (b * cp - (a * sy + c * cy) * sp) / z * k; y0 = Math.min(y0, q.Y); y1 = Math.max(y1, q.Y); }
     if (y1 - y0 > low - top) return false; const dy = clamp((top + low) / 2 - (y0 + y1) / 2, top - y0, low - y1); let a = -1e9, b = 1e9; for (const q of P) { a = Math.max(a, left(q.Y + dy) - q.X); b = Math.min(b, right(q.Y + dy) - q.X); }

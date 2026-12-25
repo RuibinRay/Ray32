@@ -5,16 +5,19 @@
 .net .chip { pointer-events: auto; }
 .net-tip { position: absolute; left: 0; top: 0; margin: 0; padding: 5px 9px 6px; border-radius: 7px; background: #0f1430; color: #f4f7ff; font: 500 14px/1.2 var(--code); white-space: nowrap; }
 .net-tip[hidden] { display: none; }
-@media (max-width: 1300px) and (min-width: 721px), (max-width: 720px) and (orientation: landscape) { .net-dock { bottom: auto; top: 84px; left: var(--edge); } .net-odds { max-width: none; } }
-@media (max-width: 720px) {
-  .net-say { font-size: 18px; }
-  body .label h1 { font-size: min(36px, 8.5vw); }
-}
+@media (max-width: 1300px) and (min-width: 721px), (max-width: 720px) and (orientation: landscape) { .net-dock { bottom: auto; top: min(84px, 17vh); left: var(--side); } .net-odds { max-width: none; } }
+@media (max-width: 720px) { .net-say { font-size: 18px; } }
+@media (max-width: 540px), (max-width: 720px) and (min-height: 481px) { body .label h1 { font-size: min(36px, 8.5vw); } }
 /* upright phones: the answer at one end of the line, the button at the other, where the desk never comes */
 @media (max-width: 720px) and (orientation: portrait) {
-  .net-dock { left: var(--edge); right: var(--edge); bottom: auto; top: 60px; width: auto; display: flex; align-items: center; justify-content: space-between; }
+  .net-dock { left: var(--side); right: var(--side); bottom: auto; top: 60px; width: auto; display: flex; align-items: center; justify-content: space-between; }
   .net-odds { display: none; }
   .net .chip { min-height: 42px; padding-inline: 14px; }
 }
 @media (max-width: 720px) and (max-height: 620px) { body .label .hint { display: none; } }
 .clean .net { display: none; }
+/* for browsers that cannot mix colours yet: iPhones before iOS 16.2, Safari 15 on a Mac */
+@supports not (color: color-mix(in oklab, red, red)) {
+  .net-odds { color: var(--ink); }
+}
+@media (max-width: 540px) and (max-height: 480px) { body .label h1 { font-size: 20px; } }   /* half a phone */

@@ -13,7 +13,7 @@ const run = (args) => { const r = spawnSync('ffmpeg', ['-y', '-v', 'error', ...a
 for (const [form, name, size] of [['wide', 'trailer', '1600:900'], ['tall', 'trailer-tall', '900:1600']]) {
   const src = path.join(ROOT, `trailer/out/${form}.mp4`), out = path.join(ROOT, `assets/${name}.mp4`), tmp = out.replace('.mp4', '.tmp.mp4');
   if (!fs.existsSync(src)) { console.log(`${form}: trailer/out/${form}.mp4 is missing, run trailer/render.mjs ${form} first`); continue; }
-  run(['-i', src, '-vf', `scale=${size}:flags=lanczos`, '-c:v', 'libx264', '-preset', quick ? 'veryfast' : 'slow', '-crf', quick ? '33' : CRF, '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-g', '120', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', tmp]);
+  run(['-i', src, '-vf', `scale=${size}:flags=lanczos`, '-c:v', 'libx264', '-preset', quick ? 'veryfast' : 'slow', '-crf', quick ? '33' : CRF, '-maxrate', '6M', '-bufsize', '9M' /* the flight through FORAY alone would take twice that */, '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-g', '120', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', tmp]);
   fs.renameSync(tmp, out); run(['-ss', String(STILL), '-i', src, '-frames:v', '1', '-vf', `scale=${size}:flags=lanczos`, '-q:v', '3', out.replace('.mp4', '.jpg')]);
   console.log(`assets/${name}.mp4 ${(fs.statSync(out).size / 1e6).toFixed(1)} MB${quick ? ' (rough copy)' : ''}`);
 }

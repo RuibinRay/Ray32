@@ -22,7 +22,7 @@ export const GRID = { wide: { cols: 8, rows: 4, x: 0, y: 176, w: 1920 }, tall: {
 const CAT = "if(!window.__g&&window.__xray){window.__g=1;__xray.go(3)}";
 const TAKES = {
   'x-ray': { from: 2.2, before: CAT, hand: '0:.10,.30 .55:.20,.30 1.05:.47,.36 1.6:.56,.46 2.1:.44,.50 2.6:.52,.40 3.2:.5,.46', tall: { hand: '0:.04,.30 .55:.12,.32 1.05:.45,.36 1.6:.64,.44 2.1:.36,.48 2.6:.54,.40 3.2:.5,.44' } },
-  foray: { from: 3.1, page: 'rooms/foray.html?film&v=2.05' },
+  foray: { from: 1, page: 'rooms/foray.html?v=2.6' }, /* from the desk to the northern lights */
   raymarch: { from: 3, hand: '0:.5,.62 .15:.5,.56d .95:.63,.22d 1.0:.63,.22 1.5:.56,.40 2.2:.5,.5', tall: { hand: '0:.5,.62 .15:.5,.50d .95:.66,.27d 1.0:.66,.27 1.5:.56,.40 2.2:.5,.5' } },
   rayleigh: { from: 2.6, hand: '0:.80,.62 .1:.80,.62d .6:.45,.72d 1.1:.22,.58d 1.6:.55,.70d 2.2:.78,.60d' },
   astray: { from: 2.9 },

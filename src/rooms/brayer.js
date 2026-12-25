@@ -6,6 +6,7 @@
  */
 import { Stage, calm, CAP, warming } from '../engine/stage.js';
 import { room, start, el } from '../engine/frame.js';
+import { saveFile } from '../engine/save.js';
 import { context, Program, pass, texture, target, warm, GLSL } from '../engine/gl.js';
 import { clamp, lerp, damp, ease, smooth, rng, noise, hexLinear, TAU } from '../engine/math.js';
 import { wordPaths } from '../glyphs.js';
@@ -352,11 +353,11 @@ start(async () => {
   /* where things are, for this window */
   const T = { slots: [] }; let desk = null, avoid = null;
   stage.onResize((w, h, pr) => {
-    const phone = w / h < .8, low = w / h >= 1.25 && h <= 480 && !document.documentElement.classList.contains('clean'); T.phone = phone || low;
+    const clean = document.documentElement.classList.contains('clean'), part = w <= 540 && h <= 480 && !clean /* a phone that shows only half of the page */, phone = w / h < .8, low = w / h >= 1.25 && h <= 480 && !clean && !part; T.phone = phone || low;
     /* a phone on its side: glass, block and drying prints next to each other */
     if (low) { T.s = (h - 96) / PH; T.ox = Math.max(w * .5, 240 + PW / 2 * T.s); T.oy = (h - 60) / 2; const L = (T.ox - 28) / T.s - BW / 2, half = clamp((h - 250) / 2, 22, 70); T.slab = [-(L + BW / 2) + L / 2 - .4, (56 + half - T.oy) / T.s, Math.min(5.1, L / 2 - .5), Math.min(2.9, half / T.s)]; T.stack = [(w - T.ox) / T.s + PW / 2 + .3, 0, PW / 2, PH / 2]; T.up = 1; T.line = [0, 0]; }
     else if (phone) { T.s = Math.min(w / 11.2, (h - 376) / 16.1); T.ox = w / 2; T.oy = h - 212 - 6.1 * T.s; const top = (164 - T.oy) / T.s; T.slab = [0, top + 1.8, Math.min(5.1, w / T.s / 2 - .45), 1.8]; T.stack = [12.6, 1, PW / 2, PH / 2]; T.up = 1; T.line = [0, 0]; T.baren = [-6.55, 4.5]; }
-    else { const bare = document.body.classList.contains('clean') || document.documentElement.classList.contains('clean'); T.s = bare ? Math.min((h - 40) / 14.6, w / 17) : Math.min((h - 292) / PH, w / 25.4); T.ox = w * .5 + (bare ? 0 : Math.min(18, w * .012)); T.oy = bare ? h * .53 : 184 + (h - 292) / 2; const L = T.ox / T.s, R = (w - T.ox) / T.s; T.slab = [-(L + 4.9) / 2 - .3, -1.5, Math.min(3.9, (L - 5.7) / 2), 4.0]; T.stack = [Math.max(10.9, R - 4.2), bare ? .15 : -.55, PW / 2, PH / 2]; T.up = 0; T.line = [((bare ? 16 : 94) - T.oy) / T.s, 0]; T.baren = [Math.max(6.9, R - 8.2), 5.6]; if (bare) { T.slab = [-9.4, -.6, 3.9, 4]; T.stack[0] = 10.9; T.baren = [7.2, 5.2]; } }
+    else { const bare = document.body.classList.contains('clean') || document.documentElement.classList.contains('clean'); T.s = bare ? Math.min((h - 40) / 14.6, w / 17) : Math.min((h - (part ? 208 : 292)) / PH, w / (part ? 23 : 25.4)); T.ox = w * .5 + (bare ? 0 : Math.min(18, w * .012)); T.oy = bare ? h * .53 : part ? 120 + (h - 208) / 2 : 184 + (h - 292) / 2; const L = T.ox / T.s, R = (w - T.ox) / T.s; T.slab = [-(L + 4.9) / 2 - .3, -1.5, Math.min(3.9, (L - 5.7) / 2), 4.0]; T.stack = [Math.max(10.9, R - 4.2), bare ? .15 : -.55, PW / 2, PH / 2]; T.up = 0; T.line = [((bare ? 16 : 94) - T.oy) / T.s, 0]; T.baren = [Math.max(6.9, R - 8.2), 5.6]; if (bare) { T.slab = [-9.4, -.6, 3.9, 4]; T.stack[0] = 10.9; T.baren = [7.2, 5.2]; } }
     const half = w / T.s / 2; T.line[1] = -.34 / (half * half); T.slots.length = 0; T.size = phone ? .2 : low ? Math.min(.36, (w - 28 - T.ox - PW / 2 * T.s) / 3 * .94 / (PW * T.s)) : .205;
     if (low) { const a = T.ox + PW / 2 * T.s + 14, c = (w - 14 - a) / 3; for (const [i, j] of [[0, 0], [1, 0], [2, 0], [1, 1], [2, 1]]) T.slots.push([(a + c * (i + .5) - T.ox) / T.s, (112 + j * 124 - T.oy) / T.s]); T.baren = [(a + c * .5 - T.ox) / T.s, (238 - T.oy) / T.s]; }
     else for (let i = 0; i < (phone ? 3 : 6); i++) { const side = i % 2 ? -1 : 1, k = Math.floor(i / 2); T.slots.push(phone ? [4.75 + i * .22, 7.3 + i * .2] : [side * (6.05 + k * (PW * T.size + .45)), side]); }
@@ -424,7 +425,7 @@ start(async () => {
     pass(gl, prog.POSTER, { uPrint: a, uNoise: grain, uRes: [w, h] }, b);
     const px = new Uint8ClampedArray(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); a.free(); b.free();
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0);
-    c.toBlob((blob) => { const u = URL.createObjectURL(blob), k = el('a', { href: u, download: `ray-print-${p.inks.join('-').replace(/\s/g, '-') || 'blank'}.png` }); k.click(); URL.revokeObjectURL(u); }, 'image/png');
+    c.toBlob((blob) => saveFile(blob, `ray-print-${p.inks.join('-').replace(/\s/g, '-') || 'blank'}.png`), 'image/png');
     sound.tone({ f: 520, to: 780, d: .16, g: .1 });
   }
 
@@ -496,7 +497,7 @@ start(async () => {
   let common = {};
   const drawSheet = (p, s, tex, grid, down, solo) => { const u = { uGrid: grid, uPos: [s.x, s.y, s.z], uPose: [s.turn, s.flip, s.size, s.hold], uBend: [0, s.bow, s.wave, stage.t * 9], uCurl: [s.cx || 1, s.cy || 0, s.cd ?? 99], uRad: s.r || 1 };
     prog[p].use().set({ ...common, ...u, uPrint: tex, uRelief: relief, uBlockInk: block, uRub: rub, uDown: down, uInkOn: 1, uFlat: p === 'SHADE' ? 1 : 0, uFlat2: solo ? 1 : 0 }); gl.drawArrays(gl.TRIANGLES, 0, grid[0] * grid[1] * 6); };
-  const hung = (i) => { const p = line[i], s = slotPose(i); p.sway *= .985; s.turn = p.turn * (T.phone ? 5 : 1) + (T.phone ? 0 : Math.sin(stage.t * 1.7 + i * 2) * (.006 + .07 * p.sway)); s.bow = T.phone ? .12 : .8; s.cd = 99; return s; };
+  const hung = (i) => { const p = line[i], s = slotPose(i); p.sway *= Math.exp(-stage.dt * .907); s.turn = p.turn * (T.phone ? 5 : 1) + (T.phone ? 0 : Math.sin(stage.t * 1.7 + i * 2) * (.006 + .07 * p.sway)); s.bow = T.phone ? .12 : .8; s.cd = 99; return s; };
   const drawTool = (kind, x, y, z, a, spin) => { const S1 = T.s * stage.pr * 1.13, near = CAM / (CAM - z - .8), ox = kind ? 0 : -Math.sin(a) * 2.6, oy = kind ? 0 : Math.cos(a) * 2.6, cx = (T.ox + (cam[0] + (x + ox - cam[0]) * near) * T.s) * stage.pr, cy = (T.oy + (cam[1] + (y + oy - cam[1]) * near) * T.s) * stage.pr, R = (kind ? 1.8 : 5.4) * S1; const x0 = Math.max(0, cx - R), y0 = Math.max(0, cy - R), x1 = Math.min(common.uRes[0], cx + R), y1 = Math.min(common.uRes[1], cy + R); if (x1 <= x0 || y1 <= y0) return;
     gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(x0), Math.floor(common.uRes[1] - y1), Math.ceil(x1 - x0), Math.ceil(y1 - y0)); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     pass(gl, prog.TOOL, { ...common, uRoll: roller.now, uBlockInk: block, uSlabInk: slab, uSlab: T.slab, uPos: [x, y, z], uTurn: [Math.cos(a), Math.sin(a), ...PITCH], uSpin: spin, uKind: kind }); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); };

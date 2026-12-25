@@ -168,7 +168,6 @@ start(async () => {
   const stage = new Stage({ dpr: 2, budget: 3.4, min: 0.45 }), gl = context(stage.canvas), P = stage.pointer;
   const chip = String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)), lo = params.get('q') === 'low' || (params.get('q') !== 'high' && !CAP && /intel|mali|adreno|powervr|swiftshader|llvmpipe/i.test(chip));
   stage.canvas.setAttribute('role', 'img'); stage.canvas.setAttribute('aria-label', 'A black hole with a bright disc of gas around it. Drag to orbit, scroll to fall in.'); stage.canvas.style.cursor = 'grab';
-  if (!CAP) Object.assign(stage.canvas.style, { opacity: 0, transition: 'opacity 1.4s' });
   const pr = await brew(gl, { heaven: HEAVEN, grain: GRAIN, hole: HOLE(lo), down: DOWN, up: UP, grade: GRADE, edges: EDGES });
 
   /* ------ made once */
@@ -217,7 +216,7 @@ start(async () => {
     if (P.pressed && !P.auto) { touched = true; vaz = vlat = 0; stage.canvas.style.cursor = 'grabbing'; } if (P.released) stage.canvas.style.cursor = 'grab';
     if (P.down && !P.auto && pinch.size < 2) { const s = 2.6 / Math.min(stage.w, stage.h * 1.2); vaz = lerp(vaz, -P.dx * s / dt, 0.45); vlat = lerp(vlat, P.dy * s * 0.8 / dt, 0.45); }
     else { const k = Math.exp(-dt * 1.9); vaz *= k; vlat *= k; }
-    az += vaz * dt; lat += vlat * dt; if (Math.abs(lat) > 1.36) { lat = damp(lat, 1.36 * Math.sign(lat), 14, dt); vlat *= 0.8; }
+    az += vaz * dt; lat += vlat * dt; if (Math.abs(lat) > 1.36) { lat = damp(lat, 1.36 * Math.sign(lat), 14, dt); vlat *= Math.exp(-dt * 13.4); }
     if (P.wheel) { touched = true; falling = 0; vtrip += clamp(P.wheel, -240, 240) * 0.0021; }
     if (falling) { const room1 = falling > 0 ? 2 - trip : trip; vtrip = damp(vtrip, falling * Math.min(calm() ? 0.09 : 0.165, room1 * 0.8 + 0.012), 1.6, dt); if (room1 < 0.004) { falling = 0; vtrip = 0; } } else vtrip *= Math.exp(-dt * 3.2);
     trip += vtrip * dt; if (trip < 0) { trip = damp(trip, 0, 9, dt); if (trip < -0.12) { trip = -0.12; vtrip = 0; } }
@@ -246,5 +245,5 @@ start(async () => {
     hum(Math.max(0.05, 1 / shift), smooth(1, 0, k), clamp(Math.abs(vtrip) * 3 + Math.abs(vaz) * 0.3));
   };
   window.__room = { ready: performance.now(), set: (o) => { if ('trip' in o) trip = o.trip; if ('az' in o) az = o.az; if ('lat' in o) lat = o.lat; P.user = true; P.idle = 0; }, get: () => ({ az, lat, trip, chip, lo, ss: T?.w / T?.cw }) };
-  stage.run(frame); window.__ready = true; stage.canvas.style.opacity = 1;
+  stage.run(frame); window.__ready = true;
 });

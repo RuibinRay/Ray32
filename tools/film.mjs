@@ -6,7 +6,6 @@
  * --hand "0:.5,.5 .6:.35,.45d 1.4:.6,.55" lets the pointer glide through these places; d means pressed from there on.
  * --each "code"  runs before every frame with t (seconds) and f (frame); if it returns a number, the room's clock runs at that speed.   --until "code"  waits until it is true.
  * --before "code"  runs every tenth of a second on the way to --from, with t.
- * FORAY on a virtual clock is the computed flight unless ?film is in the address (its preview film uses that, see OWN).
  * --frames dir   writes dir/00000.jpg ... instead of a film, and dir.json with where the pointer was in every frame.
  * --track file   a pointer path with one [x, y, pressed] per frame, instead of --hand.   --late   the pointer comes with the first frame, the autopilot has the room until then.   --lead x,y   where the pointer waits before that.
  * --sound file   what the room sounds like, as a WAV: its own synthesiser on an offline audio clock that moves with the frames.
@@ -24,8 +23,8 @@ const o = { w: 960, h: 600, dpr: 1, secs: 6, from: 1, fps: 30, crf: 25, port: 41
 const argv = process.argv.slice(2), FLAG = new Set(['late']);
 for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (o[argv[i].slice(2)] = FLAG.has(argv[i].slice(2)) ? true : argv[++i]) : ids.push(argv[i]);
 for (const k of ['w', 'h', 'dpr', 'secs', 'from', 'fps', 'crf', 'poster', 'sub']) o[k] = Number(o[k]);
-/* rooms whose preview needs something else than the rest: another address, another picture as the still */
-const OWN = { 'x-ray': { poster: .09 }, foray: { path: 'rooms/foray.html?film', poster: .27 } };
+/* rooms whose preview needs something else than the rest: another picture as the still */
+const OWN = { 'x-ray': { poster: .09 }, foray: { poster: .43 } };
 const LOCKS = path.join(os.tmpdir(), 'ray32-locks'); fs.mkdirSync(LOCKS, { recursive: true });
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 let lock; while (!lock) { for (const s of ['a', 'b']) { const f = path.join(LOCKS, s); try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); lock = f; break; } catch { try { const pid = Number(fs.readFileSync(f, 'utf8')); if (pid && !alive(pid)) fs.rmSync(f, { force: true }); } catch { /* its owner is just letting go of it */ } } } if (!lock) await new Promise((r) => setTimeout(r, 300)); }
@@ -59,7 +58,7 @@ try {
       while (steps.length && steps[0].at <= f / o.fps) { const [c, ...a] = steps.shift().cmd; if (c === 'move') await page.mouse.move(+a[0] * o.w, +a[1] * o.h); else if (c === 'down') await page.mouse.down(); else if (c === 'up') await page.mouse.up(); else if (c === 'key') await page.keyboard.press(a[0]); else if (c === 'type') await page.keyboard.type(a.join(' ')); else if (c === 'eval') await page.evaluate(a.join(' ')); else if (c === 'scroll') await page.evaluate((y) => scrollTo(0, y), +a[0]); }
       carry += per; const k = Math.max(1, Math.round(carry)); carry -= k;
       const g = given && given[Math.min(f, given.length - 1)], now = g ? { x: g[0], y: g[1], d: !!g[2] } : hand.length ? at(f / o.fps) : null; if (o.sound) await page.evaluate((t) => { window.__audio.film = true; window.__audio.t = t; }, o.from + f / o.fps); if (now) { await page.mouse.move(now.x * o.w, now.y * o.h); if (now.d !== held) { held = now.d; await (held ? page.mouse.down() : page.mouse.up()); } }
-      const [where, sx, sy] = await page.evaluate(async (k, fps, t, f) => { const speed = await window.__each?.(t, f); if (typeof speed === 'number') window.__cap.step(1, speed / fps); else if (k * fps === 60) window.__cap.step(k); else window.__cap.step(1, 1 / fps); await window.__cap.settle?.(); /* FORAY plays films of its own: they have to arrive at this moment first */ return [window.__cap.pointer?.(), scrollX, scrollY]; }, k, o.fps, f / o.fps, f);
+      const [where, sx, sy] = await page.evaluate(async (k, fps, t, f) => { const speed = await window.__each?.(t, f); if (typeof speed === 'number') window.__cap.step(1, speed / fps); else if (k * fps === 60) window.__cap.step(k); else window.__cap.step(1, 1 / fps); return [window.__cap.pointer?.(), scrollX, scrollY]; }, k, o.fps, f / o.fps, f);
       track.push(now ? [now.x, now.y, now.d ? 1 : 0] : where || [0.5, 0.5, 0]);
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: dir ? 93 : 95, optimizeForSpeed: true, /* without this the picture comes at one pixel per CSS pixel, whatever --dpr says */ ...(o.dpr === 1 && !part ? {} : { clip: { x: sx + (part?.[0] || 0), y: sy + (part?.[1] || 0), width: part?.[2] || o.w, height: part?.[3] || o.h, scale: o.dpr } }) });
       const buf = Buffer.from(data, 'base64'); if (dir) fs.writeFileSync(path.join(dir, String(f).padStart(5, '0') + '.jpg'), buf); else if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));

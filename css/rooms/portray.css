@@ -15,3 +15,15 @@
   .sand-pics { gap: 5px; }
   .sand-pics .chip { flex: 1 1 auto; justify-content: center; text-align: center; padding-inline: 6px; font-size: 14px; white-space: nowrap; }
 }
+/* for browsers that cannot mix colours yet: iPhones before iOS 16.2, Safari 15 on a Mac */
+@supports not (color: color-mix(in oklab, red, red)) {
+  .sand-word { border-color: rgb(127 127 127 / .6); background: var(--bg); }
+  .sand-word::placeholder { color: var(--ink); opacity: .78; }
+  .sand-dock .chip:not([aria-pressed="true"]) { background: var(--bg); }
+}
+/* a phone held sideways: the controls stand on the right under the menu, the exhibit has the middle to itself */
+@media (min-width: 541px) and (max-height: 480px) {
+  .sand-dock { left: auto; right: var(--side); top: calc(var(--edge) * .85 + 32px); bottom: auto; transform: none; width: 186px; flex-direction: column; align-items: stretch; gap: 6px; --row: clamp(30px, (var(--sure) - 140px) / 4, 36px); }   /* four rows fit between the menu and the next link, however low the window is */
+  .sand-word { width: 100%; min-height: 0; height: var(--row); }
+  .sand-pics { flex-wrap: wrap; gap: 6px; } .sand-dock .sand-pics .chip { flex: 1 1 40%; min-height: var(--row); justify-content: center; text-align: center; padding-inline: 6px; font-size: 14px; white-space: nowrap; }
+}

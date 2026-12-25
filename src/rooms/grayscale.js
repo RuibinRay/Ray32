@@ -3,7 +3,7 @@
  * what does it look like out of focus, which way does the form run) and then through one of eight presses.
  */
 import { play as play_, rest } from '../engine/alive.js';
-import { Stage, calm, CAP } from '../engine/stage.js';
+import { Stage, calm, warming, CAP } from '../engine/stage.js';
 import { room, start, el } from '../engine/frame.js';
 import { context, Program, pass, texture, target, loadImage, GLSL } from '../engine/gl.js';
 import { clamp, lerp, ease, smooth, rng, TAU } from '../engine/math.js';
@@ -17,8 +17,9 @@ vec3 film(vec2 uv){ vec2 q = uv; if (uKey > .5 && q.y < .01) q.y = .01 + abs(mod
 const KEEP = `uniform vec4 uA, uB, uC; uniform float uBare; float box(vec2 p, vec4 r, float s){ return smoothstep(0., s, length(max(max(r.xy - p, p - r.zw), 0.))); }
 float keep(vec2 p){ return uBare > .5 ? 1. : min(box(p, uA, 90.), min(box(p, uB, 60.), box(p, uC, 50.))); }
 `;
-const TONE = SHOT + KEEP + `uniform sampler2D uSoft; uniform vec2 uSize; uniform vec3 uLv; uniform float uDark;
-float key(vec3 c){ return 1. - smoothstep(.07, .17, (c.b - c.r) / (c.r + c.g + c.b + .04)); }
+const KEY = `float key(vec3 c){ return 1. - smoothstep(.07, .17, (c.b - c.r) / (c.r + c.g + c.b + .04)); }
+`;
+const TONE = SHOT + KEEP + KEY + `uniform sampler2D uSoft; uniform vec2 uSize; uniform vec3 uLv; uniform float uDark;
 void main(){ vec2 p = gl_FragCoord.xy / uSize * uRes, uv = place(p); vec3 c = film(uv); float m = 1., rim = 0.;
   if (uKey > .5) { m = key(c); float e = 2.6 / uBox.z; rim = m * (1. - min(min(key(film(uv + vec2(e, 0))), key(film(uv - vec2(e, 0)))), min(key(film(uv + vec2(0, e))), key(film(uv - vec2(0, e)))))); }
   float L = sqrt(dot(c * c, vec3(.2126, .7152, .0722))), l = pow(clamp((L - uLv.x) / (uLv.y - uLv.x), 0., 1.), uLv.z); vec4 s = texture(uSoft, p / uRes); float sharp = clamp(l + .6 * (l - s.b / max(s.a, .15)), 0., 1.);
@@ -68,8 +69,9 @@ const DOT_V = `precision highp sampler2D; layout(location=0) in vec3 aP; uniform
 const DOT_F = `in float vR; uniform vec3 uInk; void main(){ float a = clamp(vR + .5 - length(gl_PointCoord - .5) * (vR * 2. + 2.), 0., 1.); o = vec4(uInk, 1.) * a; }`;
 const FLAT = PRINT + `void main(){ o = vec4(uPaper, 1.); }`;
 /* the lens, and the seam between two processes: plain film, in colour */
-const LENS = SHOT + `uniform vec2 uDev, uLens; uniform float uPx, uR, uEdge, uBand; uniform float uRing; void main(){ vec2 p = vec2(gl_FragCoord.x, uDev.y - gl_FragCoord.y) / uPx; float d = (length(p - uLens) - uR) * uPx, seam = (uBand - abs(p.x - uEdge)) * uPx; vec3 c = film(place(p)); float a = clamp(.5 - d, 0., 1.), w = clamp(2.6 * uPx - abs(d - 2.1 * uPx) + .0, 0., 1.), k = clamp(1.1 * uPx - abs(d - 5.2 * uPx), 0., 1.); if (uRing < .5) { a = w = k = 0.; }
-  vec4 s = vec4(c, 1.) * max(a, clamp(seam + .5, 0., 1.)); s = mix(s, vec4(vec3(.06), 1.), k * .9); s = mix(s, vec4(1), w * step(0., d + .5)); o = s; }`;
+/* the lens, and the seam between two prints: there the subject has its colours back for a moment. Only the subject: the film's own backdrop is nearly black, and a black bar over the words is no seam */
+const LENS = SHOT + KEEP + KEY + `uniform vec2 uDev, uLens; uniform float uPx, uR, uEdge, uBand; uniform float uRing; void main(){ vec2 p = vec2(gl_FragCoord.x, uDev.y - gl_FragCoord.y) / uPx; float d = (length(p - uLens) - uR) * uPx, seam = (uBand - abs(p.x - uEdge)) * uPx; vec3 c = film(place(p)); float a = clamp(.5 - d, 0., 1.), w = clamp(2.6 * uPx - abs(d - 2.1 * uPx) + .0, 0., 1.), k = clamp(1.1 * uPx - abs(d - 5.2 * uPx), 0., 1.); float band = clamp(seam + .5, 0., 1.); if (uRing < .5) { a = w = k = 0.; band *= keep(p) * (uKey > .5 ? key(c) : 1.); }
+  vec4 s = vec4(c, 1.) * max(a, band); s = mix(s, vec4(vec3(.06), 1.), k * .9); s = mix(s, vec4(1), w * step(0., d + .5)); o = s; }`;
 
 /* ---------------------------------------------------------------- the set */
 const P8 = [
@@ -77,8 +79,8 @@ const P8 = [
   { name: 'ASCII', paper: '#0a0b0b', ink: '#f1f3ee', night: true }, { name: 'Linocut', paper: '#f5f0e4', ink: '#121110', night: true }, { name: 'Riso', paper: '#f6f2e8', ink: '#222222', fixed: true }, { name: 'Contours', paper: '#a9aba7', ink: '#111111', fixed: true },
 ];
 const FILMS = {
-  plantains: { file: 'plantains.mp4', key: 1, ground: [.024, .212, .126], lv: [.12, .80, .92], pol: 0, still: 3.6, long: 9.2, w: 1, h: 1, mid: [.497, .565], put: (w, h, tall, bare, low) => { if (low) return [w * .66, h * .47, h * 1.02]; const S = tall ? w * 1.26 : bare ? h * 1.18 : Math.min(h * 1.13, w * .74); return [tall ? w * .5 : bare ? w * .5 : w * .595, tall ? 432 : bare ? h * .5 : h * .485, S]; } },
-  octopus: { file: 'octopus.mp4', key: 0, ground: [.03, .03, .035], lv: [.09, .86, .95], pol: 1, still: 4.6, long: 9.8, w: 960, h: 1282, mid: [.54, .696], put: (w, h, tall) => [tall ? w * .52 : w * .57, tall ? 452 : h * .46, tall ? 720 : Math.max(w * 1.12, h * 1.2)] },
+  plantains: { file: 'plantains.mp4', key: 1, ground: [.024, .212, .126], lv: [.12, .80, .92], pol: 0, still: 3.6, long: 9.2, w: 1, h: 1, mid: [.497, .565], put: (w, h, tall, bare, low) => { if (low) return [w * .66, h * .47, h * 1.02]; const S = tall ? w * 1.26 : bare ? h * 1.18 : Math.min(h * 1.13, w * .74); return [tall ? w * .5 : bare ? w * .5 : w * .595, tall ? 432 : bare ? h * .5 : h * .485, S]; }, half: (w, h) => [w * .5, h * .5 + 12, h * 1.02] },
+  octopus: { file: 'octopus.mp4', key: 0, ground: [.03, .03, .035], lv: [.09, .86, .95], pol: 1, still: 4.6, long: 9.8, w: 960, h: 1282, mid: [.54, .696], put: (w, h, tall) => [tall ? w * .52 : w * .57, tall ? 452 : h * .46, tall ? 720 : Math.max(w * 1.12, h * 1.2)], half: (w, h) => [w * .5, h * .5 + 20, h * 1.25] },
 };
 
 /* points in the order you would choose them if you wanted every handful to be evenly spread */
@@ -110,17 +112,28 @@ start(async () => {
   const N = 8192, dots = gl.createVertexArray(), buf = gl.createBuffer(), none = gl.createVertexArray(); gl.bindVertexArray(dots); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, scatter(N), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
 
   /* ---- where the picture comes from */
-  const vid = el('video', { muted: true, playsInline: true, loop: true, preload: 'auto', crossOrigin: 'anonymous' }), film = texture(gl, null, { w: 1, h: 1, data: new Uint8Array([6, 54, 32, 255]) }); let fresh = false, own = null, live = null, reel = null;
+  const vid = el('video', { muted: true, playsInline: true, loop: true, preload: 'auto', crossOrigin: 'anonymous' }), film = texture(gl, null, { w: 1, h: 1, data: new Uint8Array([6, 54, 32, 255]) }); let fresh = false, own = null, live = null, reel = null, waiting = false, shown = false, change = null; const there = warming(), firsts = {};
   const src = () => FILMS[S.src]; const show = (el_) => { gl.bindTexture(gl.TEXTURE_2D, film.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, el_); film.w = el_.videoWidth || el_.width; film.h = el_.videoHeight || el_.height; };
-  const beat = (v) => { if (!v.requestVideoFrameCallback) return; const f = () => { fresh = true; v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }; beat(vid);
-  function play(id) { stop(); S.src = id; own = null; const f = src(); S.lv = f.lv; S.pol = f.pol; if (!vid.src.endsWith(f.file)) vid.src = here + f.file; vid.onloadeddata = () => { fresh = true; if (calm()) vid.currentTime = f.still; }; if (!CAP && !calm()) play_(vid); put(); mark(); }
+  const beat = (v) => { if (!v.requestVideoFrameCallback) return; const f = () => { fresh = true; if (v === vid) shown = true; v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }; beat(vid);
+  if (!vid.requestVideoFrameCallback) for (const k of ['timeupdate', 'seeked']) vid.addEventListener(k, () => { if (vid.currentTime > 0) shown = true; });
+  /*
+   * A film counts from the moment it has really shown something: a phone that saves power knows its size, but has no picture of it
+   * before the first touch. Until then its first picture stands in, a small file that is here long before the film.
+   * Another film: the last picture stays until the new one has its first, then paper, picture and the colour of the words change together
+   */
+  const firstOf = (id) => (firsts[id] ??= loadImage(`${here}${id}.webp`).then((im) => im.decode().then(() => im)));
+  function play(id) {
+    const f = FILMS[id], same = vid.src.endsWith(f.file), swap = (still) => { if (S.asked !== id) return; waiting = false; own = null; S.src = id; S.lv = f.lv; S.pol = f.pol; if (still) show(still); fresh = !still; put(); reword(); mark(); there(); };
+    stop(); S.asked = id; change = swap; if (!same) { shown = false; vid.src = here + f.file; } vid.onloadeddata = () => { if (CAP) { shown = true; swap(); } else if (calm()) vid.currentTime = f.still; }; vid.onerror = () => { if (S.asked === id && S.src !== id && FILMS[S.src]) play(S.src); };
+    if (!CAP && !calm()) play_(vid); if (same && shown) swap(); else { waiting = true; mark(); if (!CAP) firstOf(id).then((im) => { if (waiting) swap(im); }, () => { delete firsts[id]; there(); }); }
+  }
   function stop() { if (live) { live.getTracks().forEach((t) => t.stop()); live = null; } if (own?.srcObject) own.srcObject = null; }
   /* a stranger's picture: read its darkest and lightest parts, then decide which way round to print it */
   const tiny = document.createElement('canvas'); tiny.width = 48; tiny.height = 32; const tg = tiny.getContext('2d', { willReadFrequently: true });
   function measure(soft) { try { tg.drawImage(own, 0, 0, 48, 32); } catch { return; } const d = tg.getImageData(0, 0, 48, 32).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(Math.sqrt(.2126 * d[i] ** 2 + .7152 * d[i + 1] ** 2 + .0722 * d[i + 2] ** 2) / 255); v.sort((a, b) => a - b); const lo = v[Math.floor(v.length * .03)], hi = Math.max(lo + .25, v[Math.floor(v.length * .97)]), mean = v.reduce((a, b) => a + b) / v.length, k = soft ? .25 : 1; S.lv = [lerp(S.lv[0], lo, k), lerp(S.lv[1], hi, k), lerp(S.lv[2], clamp(Math.log(.5) / Math.log(clamp((mean - lo) / (hi - lo), .1, .9)), .6, 1.5), k)]; if (!soft) S.pol = mean < .36 ? 1 : 0; }
-  function mine(el_, cam) { next = STAY; own = el_; S.src = cam ? 'camera' : 'picture'; vid.pause(); fresh = true; measure(); put(); mark(); }
+  function mine(el_, cam) { next = STAY; waiting = false; there(); own = el_; S.asked = S.src = cam ? 'camera' : 'picture'; vid.pause(); fresh = true; measure(); put(); reword(); mark(); }
   function picture(file) { if (!file?.type?.startsWith('image/')) return; const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { stop(); const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); mine(c); hint('Your picture. It stays on this page.'); }; im.onerror = () => { URL.revokeObjectURL(u); hint('That file did not open as a picture.'); }; im.src = u; }
-  async function camera() { if (S.src === 'camera') return; hint('Your camera stays on this page.'); try { const m = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 } }, audio: false }); stop(); live = m; const v = el('video', { muted: true, playsInline: true }); v.srcObject = m; await v.play(); beat(v); mine(v, true); } catch { hint('No camera here. A picture works too.'); } }
+  async function camera() { if (S.asked === 'camera') return; hint('Your camera stays on this page.'); try { const m = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 } }, audio: false }); stop(); live = m; const v = el('video', { muted: true, playsInline: true }); v.srcObject = m; await v.play(); beat(v); mine(v, true); } catch { hint('No camera here. A picture works too.'); } }
   addEventListener('pagehide', stop); addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => { e.preventDefault(); picture(e.dataTransfer?.files?.[0]); });
 
   /* ---- controls. What a visitor picks stays for a while before the next press gets its turn */
@@ -128,26 +141,27 @@ start(async () => {
   const chips = P8.map((p, i) => el('button', { type: 'button', className: 'chip', onclick: () => pick(i, true) }, p.name)), file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { picture(file.files[0]); file.value = ''; } });
   const from = [['plantains', 'Plantains', () => { next = STAY; play('plantains'); }], ['octopus', 'Octopus', () => { next = STAY; play('octopus'); }], ['picture', 'Your picture', () => { hint('Your picture stays on this page.'); file.click(); }], ['camera', 'Your camera', camera]].map(([id, name, fn]) => { const b = el('button', { type: 'button', className: 'chip from', onclick: fn }, name); b.dataset.id = id; return b; });
   ui.className = 'dock gray-dock'; ui.append(el('div', { className: 'set', role: 'group', 'aria-label': 'Film' }, from), el('div', { className: 'set eight', role: 'group', 'aria-label': 'Process' }, chips), file);
-  function mark() { const i = S.to < 0 ? S.now : S.to; chips.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); from.forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === S.src)); chips[3].textContent = i === 3 ? (S.wantMode ? 'Blue noise' : 'Bayer') : 'Dither'; if (ui.scrollWidth > ui.clientWidth + 4) ui.scrollTo({ left: chips[i].offsetLeft + chips[i].offsetWidth / 2 - ui.clientWidth / 2, behavior: calm() ? 'auto' : 'smooth' }); }
+  function mark() { const i = S.to < 0 ? S.now : S.to; chips.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); from.forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === S.asked)); chips[3].textContent = i === 3 ? (S.wantMode ? 'Blue noise' : 'Bayer') : 'Dither'; if (ui.scrollWidth > ui.clientWidth + 4) ui.scrollTo({ left: chips[i].offsetLeft + chips[i].offsetWidth / 2 - ui.clientWidth / 2, behavior: calm() ? 'auto' : 'smooth' }); }
   /* which way round this process prints this picture, and what colour the words have to be on it */
   const look = (i) => { const p = P8[i], pol = i === 4 ? 1 : p.fixed || i === 5 ? 0 : S.pol; return { pol, paper: pol && i !== 4 ? css('#0d0d0e') : p.a, ink: pol && i !== 4 ? css('#f3f0e6') : p.b, night: p.night || !!pol || (i === 6 && S.pol) }; };
   function words(i) { const l = look(i), bg = i === 5 ? P8[5].b : i === 6 && S.pol ? css('#0a478c') : l.paper; document.body.dataset.ink = l.night ? 'light' : 'dark'; document.body.style.setProperty('--bg', `rgb(${bg.map((v) => Math.round(v * 255)).join(' ')})`); }
+  const reword = () => words(S.to >= 0 && S.said ? S.to : S.now);
   function pick(i, by) { if (by) next = STAY; if (i === (S.to < 0 ? S.now : S.to)) { if (i === 3 && by) { S.wantMode = S.wantMode ? 0 : 1; mark(); } return; } if (S.to >= 0) { S.now = S.to; } S.to = i; S.go = 0; S.said = false; if (by) sound.noise({ f: 700, to: 2400, d: .45, g: .06, q: .5 }); mark(); }
   addEventListener('keydown', (e) => { if (e.target.closest('input') || e.ctrlKey || e.metaKey || e.altKey) return; const k = +e.key; if (k >= 1 && k <= 8) pick(k - 1, true); else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const i = S.to < 0 ? S.now : S.to; pick((i + (e.key === 'ArrowRight' ? 1 : 7)) % 8, true); } });
 
   /* ---- sizes */
   let tone, softA, softB, flowA, flowB, pickA, pickB, type, cell = [9, 14];
-  function put() { const { w, h, tall } = S; if (!w) return; if (own) { const iw = own.videoWidth || own.width, ih = own.videoHeight || own.height, k = Math.max(w / iw, h / ih); S.box = [(w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k]; S.mid = [w * .5, h * .45]; return; } const f = src(), [x, y, W] = f.put(w, h, tall, bare, S.low), H = W * f.h / f.w; S.box = [x - f.mid[0] * W, y - f.mid[1] * H, W, H]; S.mid = [x, y]; }
+  function put() { const { w, h, tall } = S; if (!w) return; if (own) { const iw = own.videoWidth || own.width || film.w, ih = own.videoHeight || own.height || film.h, k = Math.max(w / iw, h / ih); S.box = [(w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k]; S.mid = [w * .5, h * .45]; return; } const f = src(), [x, y, W] = S.half ? f.half(w, h) : f.put(w, h, tall, bare, S.low), H = W * f.h / f.w; S.box = [x - f.mid[0] * W, y - f.mid[1] * H, W, H]; S.mid = [x, y]; }
   stage.onResize((w, h) => {
-    const W = cv.width, H = cv.height, tall = w / h < .8, first = !S.w, low = w / h >= 1.25 && h <= 480 && !bare; /* low: a phone on its side */ Object.assign(S, { w, h, W, H, tall, low, px: W / w, r0: (tall ? 66 : low ? 80 : bare ? 98 : 116) * (tall ? 1 : clamp(h / 860, .8, 1.25)) }); if (first) { S.lx = w * .5; S.ly = h * .4; }
+    const W = cv.width, H = cv.height, half = w <= 540 && h <= 480 && !bare, tall = w / h < .8 || half, first = !S.w, low = w / h >= 1.25 && h <= 480 && !bare && !half; /* low: a phone on its side. half: a phone that shows only half of the page */ Object.assign(S, { w, h, W, H, tall, low, half, px: W / w, r0: (half ? 46 : tall ? 66 : low ? 80 : bare ? 98 : 116) * (tall ? 1 : clamp(h / 860, .8, 1.25)) }); if (first) { S.lx = w * .5; S.ly = h * .4; }
     for (const t of [tone, softA, softB, flowA, flowB, pickA, pickB]) t?.free(); const a = Math.round(w * .75), b = Math.round(h * .75), c = Math.round(w / 4), d = Math.round(h / 4); tone = target(gl, a, b); softA = target(gl, c, d); softB = target(gl, c, d); flowA = target(gl, c, d); flowB = target(gl, c, d);
     cell = [Math.max(6, Math.round((tall ? 6.5 : 8) * S.px)), Math.max(9, Math.round((tall ? 9.5 : 12) * S.px))]; if (type) { gl.deleteTexture(type.atlas.tex); gl.deleteTexture(type.shape.tex); } type = typecase(gl, cell[0], cell[1]); const n = Math.ceil(W / cell[0]), m = Math.ceil(H / cell[1]); pickA = target(gl, n, m, { format: 'rgba8', filter: gl.NEAREST }); pickB = target(gl, n, m, { format: 'rgba8', filter: gl.NEAREST });
     put();
   });
 
-  const quiet = () => { const { w, h, tall, low } = S; if (low) return { uBare: 0, uA: [0, h - 198, 312, h], uB: [0, h - 72, w, h], uC: [0, 0, w, 46] }; return { uBare: bare ? 1 : 0, uA: tall ? [0, h - 212, w, h] : [0, h - 262, 480, h], uB: tall ? [0, 0, w, 206] : [0, h - 134, w, h], uC: tall ? [0, 0, w, 206] : [0, 0, w, 58] }; };
+  const quiet = () => { const { w, h, tall, low } = S; if (S.half) return { uBare: 0, uA: [0, h - 58, w, h], uB: [0, 0, w, 88], uC: [0, 0, w, 88] }; if (low) return { uBare: 0, uA: [0, h - 198, 312, h], uB: [0, h - 72, w, h], uC: [0, 0, w, 46] }; return { uBare: bare ? 1 : 0, uA: tall ? [0, h - 212, w, h] : [0, h - 262, 480, h], uB: tall ? [0, 0, w, 206] : [0, h - 134, w, h], uC: tall ? [0, 0, w, 206] : [0, 0, w, 58] }; };
   /* the fruit goes black at the end: open the shutter with it, so there is still something to print */
-  const expose = () => { if (own || S.src !== 'plantains') return S.lv; const v = reel ? S.reel / 8 : vid.currentTime, k = smooth(4.4, 7.8, v) * (1 - smooth(8.5, 9.2, v)); return [lerp(.12, .05, k), lerp(.80, .46, k), .92]; };
+  const expose = () => { if (own || S.src !== 'plantains') return S.lv; const v = reel ? S.reel / 8 : waiting ? S.at || 0 : (S.at = vid.currentTime), k = smooth(4.4, 7.8, v) * (1 - smooth(8.5, 9.2, v)); return [lerp(.12, .05, k), lerp(.80, .46, k), .92]; };
 
   /* ---- one process, printed between two vertical lines */
   function print(i, x0, x1, t) {
@@ -161,7 +175,7 @@ start(async () => {
   }
 
   const PLAN = bare ? [[2.05, 5], [3.35, 0], [5.0, 4], [6.2, 6]] : null; let turnOf = 0;
-  stage.auto = (t) => ({ x: S.mid ? S.mid[0] + Math.cos(t * .62 - .9) * (S.tall ? 92 : S.low ? 120 : bare ? 190 : 250) : 0, y: S.mid ? S.mid[1] + Math.sin(t * .93 - .5) * (S.tall ? 96 : S.low ? 62 : bare ? 105 : 130) : 0, down: false });
+  stage.auto = (t) => ({ x: S.mid ? S.mid[0] + Math.cos(t * .62 - .9) * (S.tall ? 92 : S.low ? 120 : bare ? 190 : 250) : 0, y: S.mid ? S.mid[1] + Math.sin(t * .93 - .5) * (S.half ? 26 : S.tall ? 96 : S.low ? 62 : bare ? 105 : 130) : 0, down: false });
   play('plantains'); words(S.now); mark();
   if (CAP) { /* filming runs on its own clock, so the film is read in beforehand */
     await noise; const f = src(); await new Promise((ok) => { vid.readyState >= 2 ? ok() : (vid.onloadeddata = ok); }); reel = []; for (let i = 0; i < 74; i++) { await new Promise((ok) => { vid.onseeked = ok; vid.currentTime = i / 8 + .01; }); const c = document.createElement('canvas'); c.width = c.height = 760; c.getContext('2d').drawImage(vid, 0, 0, 760, 760); reel.push(c); if (i / 8 > f.long - .15) break; } window.__ready = true;
@@ -169,11 +183,12 @@ start(async () => {
   addEventListener('calm', () => { if (own) return; if (calm()) rest(vid); else play_(vid); });
 
   /* where the lens may go: off the words, off the controls */
-  function bay(x, y) { if (bare) return [x, y]; const { w, h, tall, low, r } = S; if (tall) return [clamp(x, r * .6, w - r * .6), clamp(y, 214 + r, h - 222 - r)]; if (low) return [clamp(x, 330 + r, Math.max(330 + r, w - r * .6)), clamp(y, 54 + r, Math.max(54 + r, h - 80 - r))]; y = clamp(y, 62 + r, h - 138 - r); if (x < 512 + r && y > h - 268 - r) { if (512 + r - x < y - (h - 268 - r)) x = 512 + r; else y = h - 268 - r; } return [x, y]; }
+  function bay(x, y) { if (bare) return [x, y]; const { w, h, tall, low, r } = S; if (S.half) return [clamp(x, r * .6, w - r * .6), clamp(y, 114 + r, Math.max(114 + r, h - 92 - r))]; if (tall) return [clamp(x, r * .6, w - r * .6), clamp(y, 214 + r, h - 222 - r)]; if (low) return [clamp(x, 330 + r, Math.max(330 + r, w - r * .6)), clamp(y, 54 + r, Math.max(54 + r, h - 80 - r))]; y = clamp(y, 62 + r, h - 138 - r); if (x < 512 + r && y > h - 268 - r) { if (512 + r - x < y - (h - 268 - r)) x = 512 + r; else y = h - 268 - r; } return [x, y]; }
   stage.run((dt, t) => {
     if (reel && S.src === 'plantains') { const k = Math.floor((t + .6) * 8) % reel.length; if (k !== S.reel) { S.reel = k; show(reel[k]); } }
+    else if (waiting) { if (shown && vid.readyState >= 2) change(); /* else the last picture stands */ }
     else if (own) { if (live ? (fresh || !own.requestVideoFrameCallback) && own.readyState >= 2 : fresh) { show(own); fresh = false; } if (live && Math.floor(t) !== S.sec) { S.sec = Math.floor(t); measure(true); } }
-    else if (vid.readyState >= 2 && (fresh || !vid.requestVideoFrameCallback)) { show(vid); fresh = false; }
+    else if (shown && vid.readyState >= 2 && (fresh || !vid.requestVideoFrameCallback)) { show(vid); fresh = false; }
 
     /* the bunch hangs from a rope: a lens rushing past leaves it swinging */
     const f = own ? null : src(), near = f?.key ? smooth(S.box[2] * .55, S.box[2] * .2, Math.hypot(P.x - S.mid[0], P.y - S.mid[1])) : 0, still = calm(); if (!still) { S.om += (-7.5 * S.ang - .55 * S.om) * dt + (P.auto ? 0 : clamp(P.dx, -60, 60) * near * -.00042) + (P.auto ? Math.sin(t * 2.74) * .011 * dt : 0); S.ang = clamp(S.ang + S.om * dt, -.2, .2); }
@@ -197,7 +212,7 @@ start(async () => {
 
     if (S.to >= 0) { print(S.to, 0, edge, t); print(S.now, Math.max(0, edge), w, t); } else print(S.now, 0, w, t);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.SCISSOR_TEST); const L = { ...shot, uDev: [S.W, S.H], uPx: S.px, uLens: [S.lx, S.ly], uR: S.r, uEdge: edge, uBand: S.to >= 0 ? (tall ? 14 : 24) * Math.sin(Math.PI * clamp(S.go)) ** .5 : -9, uRing: 1 };
-    if (S.to >= 0) { const x = Math.round((edge - 60) * S.px); gl.scissor(Math.max(0, x), 0, Math.max(1, Math.min(S.W - Math.max(0, x), 120 * S.px)), S.H); pass(gl, G.lens, { ...L, uRing: 0 }); }
+    if (S.to >= 0) { const x = Math.round((edge - 60) * S.px); gl.scissor(Math.max(0, x), 0, Math.max(1, Math.min(S.W - Math.max(0, x), 120 * S.px)), S.H); pass(gl, G.lens, { ...L, ...quiet(), uRing: 0 }); }
     { const r = (S.r + 9) * S.px, x = Math.max(0, Math.floor(S.lx * S.px - r)), y = Math.max(0, Math.floor(S.H - S.ly * S.px - r)); gl.scissor(x, y, Math.max(1, Math.ceil(r * 2)), Math.max(1, Math.ceil(r * 2))); pass(gl, G.lens, { ...L, uBand: -9 }); }
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
   });

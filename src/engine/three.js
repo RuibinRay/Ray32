@@ -4,14 +4,15 @@
  *   stage.run((dt, t) => { orbit.update(dt); renderer.render(scene, camera); });
  */
 import * as THREE from 'three';
-import { Stage } from './stage.js';
+import { Stage, params } from './stage.js';
+import { able } from './gl.js';
 import { clamp, damp } from './math.js';
 export { THREE };
 
 export function world({ fov = 35, near = 0.1, far = 200, shadows = false, exposure = 1, tone = THREE.AgXToneMapping, alpha = false, antialias = true, dpr = 2, budget = 5, min = 0.5, touch = 'none', ...rest } = {}) {
   const stage = new Stage({ dpr, budget, min, touch, ...rest }); stage.external = true;
-  const renderer = new THREE.WebGLRenderer({ canvas: stage.canvas, antialias, alpha, powerPreference: 'high-performance' });
-  renderer.toneMapping = tone; renderer.toneMappingExposure = exposure;
+  const renderer = new THREE.WebGLRenderer({ canvas: stage.canvas, antialias, alpha, powerPreference: 'high-performance' }); able(renderer.getContext());
+  renderer.toneMapping = tone; renderer.toneMappingExposure = exposure; renderer.debug.checkShaderErrors = params.has('errors');      // looking for mistakes in a shader stops the page at its first use
   if (shadows) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; }
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(fov, 1, near, far);
   stage.onResize((w, h, pr) => { renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); });

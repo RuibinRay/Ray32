@@ -2,8 +2,8 @@
  * One flight line through all seven places. S counts places: 0 is the desk, 1 the canyon ... 7 the aurora, 8 the desk again.
  * The world is one piece of space, metres, y up, the flight goes towards -z. The cabin at the start is built 38 times too big,
  * so the glass prism on its desk is exactly as large as the canyon that begins inside it. The cabin at the end is life size.
+ * Nothing but numbers: the second thread reads this file as well, and it knows no three.js.
  */
-import { THREE } from '../../engine/three.js';
 import { clamp, lerp, smooth } from '../../engine/math.js';
 
 export const K = 38;               // how much bigger the first cabin is
@@ -42,9 +42,9 @@ export const pathX = (z) => (z > -44 ? 0 : X(z) * smooth(-44, -60, z) * (1 - smo
 
 const FOV = spline([[0, 34], [0.25, 39], [0.5, 50], [1, 54], [1.5, 54], [2, 52], [2.5, 54], [3, 54], [3.5, 58], [4, 56], [4.5, 60], [5, 60], [5.5, 60], [6, 58], [6.5, 60], [7, 56], [7.3, 54], [7.55, 46], [7.8, 37], [8, 34]]);
 
-const e = 0.05;
+const e = 0.05, spot = () => ({ x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }, normalize() { const l = Math.hypot(this.x, this.y, this.z) || 1; return this.set(this.x / l, this.y / l, this.z / l); } });
 /** Camera at S: position, heading, field of view, and the size of things here (1 = human, 1/38 in the last cabin). */
-export function pose(S, out = { p: new THREE.Vector3(), f: new THREE.Vector3(), roll: 0, fov: 50, unit: 1 }) {
+export function pose(S, out = { p: spot(), f: spot(), roll: 0, fov: 50, unit: 1 }) {
   S = clamp(S, 0, END); const z = zAt(S), d = e;
   out.p.set(pathX(z), pathY(z), z);
   out.f.set(pathX(z - d) - pathX(z + d), pathY(z - d) - pathY(z + d), -2 * d).normalize();

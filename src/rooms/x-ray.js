@@ -89,13 +89,15 @@ start(async () => {
   /* ---- pictures and the last pass */
   const quad = new Quad(renderer), smoke = new Smoke(quad), layer = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: false }), tA = layer(), tB = layer(), tC = layer();
   const c = new THREE.Color(BG).convertLinearToSRGB();
-  const pass = (snap, U) => quad.mat(`uniform sampler2D tA, tB, tC, tD; uniform float T, uFade, uPeek, uTop; uniform vec3 uBg;\n${snap ? SNAP : ''}#define saturate(a) clamp(a, 0., 1.)\n${THREE.ShaderChunk.tonemapping_pars_fragment.replace('uniform float toneMappingExposure;', 'const float toneMappingExposure = 1.;')}\n${GLSL.hash}${GLSL.noise}
+  const pass = (snap, U) => quad.mat(`uniform sampler2D tA, tB, tC, tD; uniform float T, uFade, uPeek, uTop; uniform vec3 uBg; uniform vec4 uKeep[4];\n${snap ? SNAP : ''}#define saturate(a) clamp(a, 0., 1.)\n${THREE.ShaderChunk.tonemapping_pars_fragment.replace('uniform float toneMappingExposure;', 'const float toneMappingExposure = 1.;')}\n${GLSL.hash}${GLSL.noise}
     vec3 enc(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     vec3 look(vec3 c){ c = AgXToneMapping(c * 1.16); float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, 1.32), 0.); return enc(c); }
     vec3 over(vec4 a, vec3 b){ return mix(b, look(a.rgb / max(a.a, 1e-3)), clamp(a.a, 0., 1.)); }
     void main(){
       vec2 p = vec2((v.x - .5) * asp, v.y - .5); vec4 d = texture(tD, v); vec2 e = 1.5 / vec2(textureSize(tD, 0));
-      float f1 = .5, f2 = .5; if (d.r + d.g + d.b + d.a > .002 || uFade > 0.) { f1 = fbm(p * 12. + vec2(0., -T * .32)); f2 = fbm(p * 31. + vec2(T * .12, -T * .55)); } float nz = (f1 - .5) * .85 + (f2 - .5) * .42;
+      /* how far it is to the nearest words, in soft edges: 0 behind them, 1 where the picture is whole again */
+      float off = 9.; for (int i = 0; i < 4; i++) { vec4 z = uKeep[i]; if (z.z > 0.) off = min(off, length(max(abs(v - z.xy) - z.zw, 0.) * vec2(asp, 1.)) / (i < 2 ? .10 : .025)); }
+      float f1 = .5, f2 = .5; if (d.r + d.g + d.b + d.a > .002 || uFade > 0. || off < 1.7) { f1 = fbm(p * 12. + vec2(0., -T * .32)); f2 = fbm(p * 31. + vec2(T * .12, -T * .55)); } float nz = (f1 - .5) * .85 + (f2 - .5) * .42;
       float op = smoothstep(.43, .57, d.r + nz * smoothstep(0., .22, d.r) * smoothstep(1.25, .7, d.r)), dp = smoothstep(.45, .55, d.g + nz * .8 * smoothstep(0., .22, d.g) * smoothstep(1.25, .7, d.g));
       if (uPeek > .5) op = 1.; if (uPeek > 1.5) dp = 1.;
       vec2 g = vec2(texture(tD, v + vec2(e.x, 0.)).r - texture(tD, v - vec2(e.x, 0.)).r, texture(tD, v + vec2(0., e.y)).r - texture(tD, v - vec2(0., e.y)).r);
@@ -104,6 +106,8 @@ start(async () => {
       if (dp > 0.) { ${snap ? 'vec3 X = photo(tC, v, false); float x = X.g;' : 'float x = texture(tC, v).r; x = 1. - exp(-x * 1.75); vec3 X = mix(vec3(.020, .034, .062), vec3(.88, .955, 1.), x);'} X += vec3(.30, .52, .66) * dp * (1. - dp) * 1.6; X *= 1. - .10 * vnoise(p * 300.) * (1. - x); col = mix(col, X, dp); }
       /* smoke gets thin before it reaches the links along the upper edge */
       float ink = 1. - exp(-d.a * (.25 + 2.1 * f1 * f1 + 1.1 * f2 * f2) * 1.7); if (uTop > 0.) ink *= 1. - .94 * smoothstep(1. - uTop * 2.2, 1. - uTop * 1.05, v.y); col = mix(col, vec3(.070, .050, .052), ink * .94 * (1. - .9 * dp) * step(uPeek, .5));
+      /* black letters on black cloth cannot be read: where words stand, the robe turns to smoke */
+      if (off < 1.7) col = mix(col, bg, 1. - smoothstep(.16, 1., off + (f1 - .5) * 1.3));
       /* the bomb: light comes from the upper left and gets lost on the way through */
       if (d.b > .0008) { vec2 w = p * 5.5 + vec2(f1, f2) * .7 - vec2(0., T * .22); float n1 = fbm(w), n2 = fbm(w + vec2(-.16, .16)), D = d.b * (.25 + 1.55 * n1), s = 0.; for (int i = 1; i < 6; i++) s += texture(tD, v + vec2(-.6 / asp, .75) * float(i) * .020).b;
         float sh = exp(-s * .20) * .75 + .25, bump = clamp(.5 + (n1 - n2) * 3.4, 0., 1.); vec3 lit = mix(vec3(.60, .49, .50), vec3(1., .985, .965), clamp(sh * .55 + bump * .62, 0., 1.)); col = mix(col, lit, (1. - exp(-D * 3.1)) * smoothstep(.0, .03, d.b)); }
@@ -124,13 +128,13 @@ start(async () => {
       float t = (u.y - e.g) / max(max(edge, e.r) - e.g, 1e-5), calm = smoothstep(0., .1, t) * smoothstep(1., .93, t), dx = uLook.x * uLook.z * e.b * calm, q = clamp(s - dx, 0., 1.); vec4 f = texture(tLid, vec2(q, row)); float up = clamp(t - uLook.y * e.b * 4. * t * (1. - t), 0., 1.);
       u = vec2(mix(b.x, b.y, q), mix(f.g, f.r, up)); dusk = mix(1., .14, max(uLids, 0.) * smoothstep(1., .86, e.a)); } return u; }
     uniform vec4 uFit; uniform vec2 uTurn; vec3 photo(sampler2D s, vec2 u, bool eyes){ vec2 c = (u - .5) * vec2(asp, 1.) - uFit.zw, e = (c - vec2(0., .03) * uFit.y) / (vec2(.32, .44) * uFit.y); c -= uTurn * pow(max(0., 1. - dot(e, e)), 1.5); c = c / uFit.xy + .5; c = eyes ? alive(c) : c; return texture(s, clamp(c, .002, .998)).rgb * (eyes ? dusk : 1.); }\n`;
-  const last = pass(false, { tA: { value: tA.texture }, tB: { value: tB.texture }, tC: { value: tC.texture }, tD: { value: null }, T: { value: 0 }, uFade: { value: 0 }, uPeek: { value: 0 }, uTop: { value: 0 }, uBg: { value: new THREE.Vector3(c.r, c.g, c.b) }, uFit: { value: new THREE.Vector4(1, 1, 0, 0) }, uTurn: { value: new THREE.Vector2() }, tLid: { value: null }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLook: { value: new THREE.Vector3() }, uLids: { value: 0 } });
+  const last = pass(false, { tA: { value: tA.texture }, tB: { value: tB.texture }, tC: { value: tC.texture }, tD: { value: null }, T: { value: 0 }, uFade: { value: 0 }, uPeek: { value: 0 }, uTop: { value: 0 }, uKeep: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uBg: { value: new THREE.Vector3(c.r, c.g, c.b) }, uFit: { value: new THREE.Vector4(1, 1, 0, 0) }, uTurn: { value: new THREE.Vector2() }, tLid: { value: null }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLook: { value: new THREE.Vector3() }, uLids: { value: 0 } });
   const has = (i) => NINJAS.find((n) => n.id === PEOPLE[i].id), snaps = [], snap = NINJAS.length ? pass(true, {}) : null; if (snap) snap.uniforms = last.uniforms;
   let photo = !!snap;
-  const upright = innerHeight > innerWidth;
-  /* x in the narrow picture for tall windows: it is the middle 1250 of the 2560 columns */
-  const col = (x) => (upright ? (x - .5) * 2560 / 1250 + .5 : x);
-  function lids(n) {
+  /* phones held upright get narrow photographs: the middle 1250 of the 2560 columns. A window that shows more of the ninja takes the wide ones, also when a phone is turned in between */
+  let narrow = true; const SLIM = 1250 / 1440;
+  function lids(n, slim) {
+    const col = (x) => (slim ? (x - .5) * 2560 / 1250 + .5 : x);
     const none = { tex: new THREE.DataTexture(new Float32Array(8), 1, 2, THREE.RGBAFormat, THREE.FloatType), box: [new THREE.Vector4(), new THREE.Vector4()], reach: 0 }; none.tex.needsUpdate = true; if (!n.eyes) return none;
     const W = 96, d = new Uint16Array(W * 2 * 4), half = THREE.DataUtils.toHalfFloat; let reach = 1;
     const box = n.eyes.map((e, i) => {
@@ -147,38 +151,46 @@ start(async () => {
   const after = (i) => { do i = (i + 1) % PEOPLE.length; while (photo && !has(i)); return i; };
   /* three photographs of 44 megabytes together: they go to the graphics card one per frame, and only the ninja on screen and the next one stay there */
   const frame = () => new Promise((q) => requestAnimationFrame(q));
-  const take = (i) => (snaps[i] ||= (async () => {
-    const files = await Promise.all(['mask', 'face', 'bone'].map(async (l) => { const r = await fetch(`../assets/photo/x-${PEOPLE[i].id}-${l}${upright ? '-tall' : ''}.webp`); if (!r.ok) throw new Error('missing photograph'); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); })), t = [];
+  const develop = async (i) => {
+    const slim = narrow, files = await Promise.all(['mask', 'face', 'bone'].map(async (l) => { const r = await fetch(`../assets/photo/x-${PEOPLE[i].id}-${l}${slim ? '-tall' : ''}.webp`); if (!r.ok) throw new Error('missing photograph'); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); })), t = [];
     for (const b of files) { if (stage.frame > 2) await frame(); const x = new THREE.Texture(b); x.flipY = false; x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; x.needsUpdate = true; renderer.initTexture(x); b.close(); t.push(x); }
-    return (snaps[i] = { ready: true, t, lids: lids(has(i)), bg: new THREE.Vector3(...[1, 3, 5].map((o) => parseInt(has(i).edge.slice(o, o + 2), 16) / 255)) });
-  })());
-  const tidy = () => snaps.forEach((x, i) => { if (!x?.ready || i === who || photo && i === after(who)) return; x.t.forEach((t) => t.dispose()); x.lids.tex.dispose(); snaps[i] = null; });
-  const get = (i) => (photo ? take(i) : want(i)), here2 = (i) => (photo ? snaps[i]?.ready : cast[i]?.parts);
+    const old = snaps[i]; snaps[i] = { ready: true, slim, wide: slim ? SLIM : 16 / 9, t, lids: lids(has(i), slim), bg: new THREE.Vector3(...[1, 3, 5].map((o) => parseInt(has(i).edge.slice(o, o + 2), 16) / 255)) }; if (old?.ready) drop(old); if (slim && !narrow) renew(); return snaps[i];
+  };
+  /* what did not arrive is asked for again the next time */
+  const take = (i) => (snaps[i] ||= develop(i).catch((e) => { snaps[i] = null; throw e; }));
+  const drop = (x) => { x.t.forEach((t) => t.dispose()); x.lids.tex.dispose(); };
+  const renew = () => snaps.forEach((x, i) => { if (!x?.slim || x.again) return; x.again = true; develop(i).catch(() => { x.again = false; }); });
+  const tidy = () => snaps.forEach((x, i) => { if (!x?.ready || i === who || photo && i === after(who)) return; drop(x); snaps[i] = null; });
+  const get = (i) => (photo ? take(i) : want(i)), soon = (i) => { Promise.resolve(get(i)).catch(() => {}); }, here2 = (i) => (photo ? snaps[i]?.ready : cast[i]?.parts);
 
-  let viewH = 3.7, cx = 0, cy = 0, portrait = false;
+  let viewH = 3.7, cx = 0, cy = 0, portrait = false, side = 0;
   /* upright, the ninja melts into the ground just above the label, however many lines that has, and gets a little smaller where the label needs more room: the hood stays where it is, the chin moves up */
   const label = document.querySelector('.label'), foot = () => { const b = label?.getBoundingClientRect(); return !portrait ? 0 : b?.height ? clamp(1 - b.top / stage.h + (photo ? 0.045 : 0.025), 0.285, 0.5) : 0.285; };
+  /* sideways the ninja stands a little to the right of the middle, in window heights: far enough that the words do not reach its face */
+  const away = () => { const asp = stage.w / stage.h, b = label?.getBoundingClientRect(), need = b?.width ? ((b.right + 0.2 * stage.h) / stage.w - 0.5) * asp : 0; return Math.max(0.083 * clamp((asp - 1) * 1.6), Math.min(need, asp / 2 - 0.38)); };
   const aim = (f) => {
-    const asp = stage.w / stage.h, k = portrait ? 1 + (f - 0.285) * 1.5 : 1, base = Math.max(3.62, 2.62 / asp); viewH = base * k; cx = portrait ? 0 : -0.30 * clamp((asp - 1) * 1.6); cy = portrait ? 1.3 - (1.3 + base * 0.085) * k : -0.20; last.uniforms.uFade.value = f;
+    const asp = stage.w / stage.h, k = portrait ? 1 + (f - 0.285) * 1.5 : 1, base = Math.max(3.62, 2.62 / asp); viewH = base * k; cx = portrait ? 0 : -side * viewH; cy = portrait ? 1.3 - (1.3 + base * 0.085) * k + (label?.offsetWidth ? Math.max(0, 52 - 0.08 * stage.h) / stage.h * viewH : 0) : -0.20 + (label?.offsetWidth ? Math.max(0, 52 - 0.08 * stage.h) / stage.h * viewH : 0) /* on a low window the hood would reach into the menu: a little lower */; last.uniforms.uFade.value = f;
     camera.fov = 2 * Math.atan(viewH / 2 / DIST) * 180 / Math.PI; camera.position.set(cx, cy, DIST); camera.rotation.set(0, 0, 0); camera.updateProjectionMatrix();
-    const q = 3.62 / viewH; last.uniforms.uFit.value.set(q * (upright ? 1250 / 1440 : 16 / 9), q, -cx / viewH, (-0.20 - cy) / viewH);
+    const q = 3.62 / viewH; last.uniforms.uFit.value.set(q, q, -cx / viewH, (-0.20 - cy) / viewH); if (narrow && asp / 2 + Math.abs(cx / viewH) > q * SLIM / 2 * 1.04) { narrow = false; renew(); }
   };
+  /* the places of the words: label, next room, menu, name. Upright, the ninja ends above the first two anyway */
+  const WORDS = ['.label', '.next', '.top nav', '.top > a'].map((s) => document.querySelector(s)), keep = () => WORDS.forEach((e, i) => { const b = portrait && i < 2 ? null : e?.getBoundingClientRect(), z = last.uniforms.uKeep.value[i], w = stage.w, h = stage.h; if (!b?.width) z.set(0, 0, 0, 0); else z.set((b.left + b.right) / 2 / w, 1 - (b.top + b.bottom) / 2 / h, (b.width / 2 + 4) / w, (b.height / 2 + 2) / h); });
   stage.onResize((w, h, pr) => {
     const W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr)), asp = w / h; for (const t of [tA, tB, tC]) t.setSize(W, H); smoke.resize(asp); last.uniforms.asp.value = asp;
-    portrait = asp < 0.85; aim(foot()); last.uniforms.uTop.value = (document.querySelector('.top')?.getBoundingClientRect().bottom || 0) / h;
+    portrait = h > w * 0.86 || w <= 540; side = away(); aim(foot()); keep(); last.uniforms.uTop.value = (document.querySelector('.top')?.getBoundingClientRect().bottom || 0) / h;
   });
   const toPx = (x, y) => [((x - cx) / (viewH * stage.w / stage.h) + 0.5) * stage.w, (0.5 - (y - cy) / viewH) * stage.h];
 
-  const zero = photo ? after(PEOPLE.length - 1) : 0; await Promise.all([get(zero), quad.warm(snap ? [last, snap] : [last], null), quad.warm(Object.values(smoke.m), smoke.d[0])]); get(after(zero));
+  const zero = photo ? after(PEOPLE.length - 1) : 0; await Promise.all([get(zero), quad.warm(snap ? [last, snap] : [last], null), quad.warm(Object.values(smoke.m), smoke.d[0])]); soon(after(zero));
 
   /* ---- what happens */
   let who = zero, hold = 0, moved = 0, still = 0, deep = 0, wake = 0, bomb = null, pop = 1, yaw = 0, pitch = 0, gx = 0, gy = 0, lookX = 0, lookY = 0, force = null, blink = 0, nextBlink = 1.6, shown = 0, ox = 0, oy = 0, first = true, said = '', turning = false;
   const say = (t) => { if (t !== said) { said = t; hint(t); } };
   const REST = 'Move to look under the mask. Press and hold to see further in. Click for the next ninja.';
-  function toss(x, y) { if (bomb || turning) return; bomb = { t: 0, x, y, done: false }; get(after(who)); sound.noise({ d: 1.1, f: 900, to: 120, q: 0.4, g: 0.6, type: 'lowpass', wet: 0.4 }); sound.tone({ f: 130, to: 38, d: 0.35, g: 0.5 }); sound.noise({ d: 0.05, f: 4200, g: 0.35 }); }
+  function toss(x, y) { if (bomb || turning) return; bomb = { t: 0, x, y, done: false }; soon(after(who)); sound.noise({ d: 1.1, f: 900, to: 120, q: 0.4, g: 0.6, type: 'lowpass', wet: 0.4 }); sound.tone({ f: 130, to: 38, d: 0.35, g: 0.5 }); sound.noise({ d: 0.05, f: 4200, g: 0.35 }); }
   const btn = el('button', { type: 'button', className: 'btn', onclick: () => { const [x, y] = toPx(0, 0); toss(x, y); } }, 'Next ninja'); ui.classList.add('dock', 'ninja-dock'); ui.append(btn);
   if (snap) { const swap = el('button', { type: 'button', className: 'btn', onclick: async () => { if (turning) return; turning = true;
-    try { while (bomb) await frame(); const to = !photo, i = to && !has(who) ? PEOPLE.findIndex((_, k) => has(k)) : who; await (to ? take(i) : want(i)); who = i; photo = to; swap.textContent = to ? 'See them in 3D' : 'See the photographs'; get(after(who)); tidy(); } finally { turning = false; } } }, 'See them in 3D'); ui.append(swap); }
+    try { while (bomb) await frame(); const to = !photo, i = to && !has(who) ? PEOPLE.findIndex((_, k) => has(k)) : who; await (to ? take(i) : want(i)); who = i; photo = to; swap.textContent = to ? 'See them in 3D' : 'See the photographs'; soon(after(who)); tidy(); } finally { turning = false; } } }, 'See them in 3D'); ui.append(swap); }
   addEventListener('keydown', (e) => { if (e.target.closest('button,a,input') && e.key !== 'ArrowRight') return; if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const [x, y] = toPx(0, 0); toss(x, y); } });
   const bed = sound.bed({ type: 'bandpass', f: 700, q: 0.7 }), hum = sound.bed({ type: 'bandpass', f: 118, q: 9 });
 
@@ -203,7 +215,8 @@ start(async () => {
   window.__xray = { go: (i) => Promise.resolve(get(i)).then(() => { who = i; tidy(); }), who: () => who, held: () => snaps.map((x) => (x ? 1 : 0)), peek: (k) => { last.uniforms.uPeek.value = k; }, lids: (k) => { force = k; } };
 
   stage.run((dt, t) => {
-    if (portrait) { const now = last.uniforms.uFade.value, want = foot(); if (Math.abs(want - now) > 0.0005) aim(now + (want - now) * Math.min(1, dt * 5)); }
+    if (stage.frame % 12 === 0) keep();
+    if (portrait) { const now = last.uniforms.uFade.value, want = foot(); if (Math.abs(want - now) > 0.0005) aim(now + (want - now) * Math.min(1, dt * 5)); } else { const want = away(); if (Math.abs(want - side) > 0.0005) { side += (want - side) * Math.min(1, dt * 5); aim(0); } }
     if (!light && stage.scale < 0.88) lighten();
     const slow = calm(), touch = P.type === 'touch' && !P.auto; shared.uTime.value = t;
     /* a hold looks deeper, a click throws the bomb */
@@ -219,7 +232,7 @@ start(async () => {
     if (bomb) {
       const [hx, hy] = toPx(0, -0.1), b = bomb; b.t += dt; const bx = hx / stage.w, by = 1 - hy / stage.h, k = 1 / viewH;
       if (b.t < 0.20) { puff = { x: lerp(b.x / stage.w, bx, clamp(b.t * 7)), y: lerp(1 - b.y / stage.h, by, clamp(b.t * 7)), r: k * 0.75, amount: 15 }; push.push({ x: puff.x, y: puff.y, r: k * 0.7, burst: 34 }); }
-      else if (!b.done) { puff = { x: bx, y: by, r: k * 1.05, amount: 5 }; if (b.t > 0.42 && here2(after(who))) { b.done = true; b.at = b.t; who = after(who); pop = 0; blink = 0; get(after(who)); shown = 0; tidy(); } }
+      else if (!b.done) { puff = { x: bx, y: by, r: k * 1.05, amount: 5 }; const next = here2(after(who)); if (b.t > 0.42 && next || b.t > 9) { b.done = true; b.at = b.t; if (next) { who = after(who); pop = 0; blink = 0; soon(after(who)); shown = 0; tidy(); } } }
       for (let i = 0; i < 3; i++) { const a = i * 2.1 + b.t * 2.3; if (b.t < 0.9) push.push({ x: bx + Math.cos(a) * k * 0.7 / asp, y: by + Math.sin(a) * k * 0.7, vx: -Math.sin(a) * 5, vy: Math.cos(a) * 5, r: k * 0.4 }); }
       wake = 0; if (b.done) { decay = [9, 12, 0.9 + (b.t - b.at) * 1.6, 2.4]; if (b.t - b.at > 1.0) bomb = null; }
     } else { wake += dt; decay[2] = 1.6; }
@@ -242,7 +255,7 @@ start(async () => {
     if (photo) { const s = snaps[who], free = here ? 0 : 1; /* nobody there: the eyes wander, and rest, and wander on */
       const jump = Math.floor(t / 1.7), wx = slow ? 0 : clamp(noise(jump * 3.7, 4.1) * 2.4, -1, 1) * free, wy = slow ? 0 : noise(jump * 2.3, 8.7) * .8 * free;
       lookX = damp(lookX, clamp(tx * 1.5 + wx, -1, 1), 17, dt); lookY = damp(lookY, clamp(ty * 1.2 + wy, -1, 1), 17, dt); L.tLid.value = s.lids.tex; L.uEye.value[0].copy(s.lids.box[0]); L.uEye.value[1].copy(s.lids.box[1]); L.uLook.value.set(lookX, lookY * .16, s.lids.reach); L.uLids.value = force ?? clamp(bl * 1.08 + Math.max(0, -lookY) * .16 - shown * .05 - wide2 * .8, -.14, 1);
-      L.tA.value = s.t[0]; L.tB.value = s.t[1]; L.tC.value = s.t[2]; L.uBg.value.copy(s.bg); L.uTurn.value.set(head.rotation.y * 0.075, -head.rotation.x * 0.075); quad.draw(snap, null); } else {
+      L.tA.value = s.t[0]; L.tB.value = s.t[1]; L.tC.value = s.t[2]; L.uBg.value.copy(s.bg); L.uFit.value.x = L.uFit.value.y * s.wide; L.uTurn.value.set(head.rotation.y * 0.075, -head.rotation.x * 0.075); quad.draw(snap, null); } else {
     /* three pictures of one head, then the choice */
     L.tA.value = tA.texture; L.tB.value = tB.texture; L.tC.value = tC.texture; L.uBg.value.set(c.r, c.g, c.b); shared.uBare.value = 0; show('a'); renderer.setRenderTarget(tA); renderer.clear(); renderer.render(scene, camera);
     if (brush || wake < 4 || stage.frame < 4) { shared.uBare.value = 1; show('b'); clip(tB, brush, dt); renderer.setRenderTarget(tB); renderer.clear(); renderer.render(scene, camera); }

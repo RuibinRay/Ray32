@@ -3,21 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>FLOAT32ARRAY · RAY[32]</title>
 <meta name="description" content="A real neural network, all of it on the page. Draw a number. Room 20 of RAY[32], thirty-two things AI can do with a website.">
 <meta name="theme-color" content="#dfe7f1">
+<meta name="color-scheme" content="only light">
 <meta property="og:type" content="website"><meta property="og:title" content="FLOAT32ARRAY"><meta property="og:description" content="A real neural network, all of it on the page. Draw a number.">
 <meta property="og:image" content="https://ruibinray.github.io/Ray32/assets/previews/float32array.jpg"><meta name="twitter:card" content="summary_large_image"><meta property="og:url" content="https://ruibinray.github.io/Ray32/rooms/float32array.html"><link rel="canonical" href="https://ruibinray.github.io/Ray32/rooms/float32array.html">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<script>(function(c,h){if(h<7||h>17)c.add('late');try{if(localStorage.getItem('ray.calm')==='true')c.add('calm')}catch(e){}})(document.documentElement.classList,new Date().getHours())</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Spline+Sans+Mono:wght@400..600&display=swap">
-<link rel="stylesheet" href="../css/site.css">
-<link rel="stylesheet" href="../css/rooms/float32array.css">
-<script>try{if(localStorage.getItem('ray.calm')==='true')document.documentElement.classList.add('calm')}catch(e){}</script>
-<script type="module" src="../js/rooms/float32array.js"></script>
+<script>setTimeout(function(){document.querySelectorAll('link[data-font]').forEach(function(l){if(l.sheet)return;var n=l.cloneNode();n.media='print';n.onload=function(){n.media='all'};n.onerror=function(){n.remove()};l.replaceWith(n)})},900)</script>
+<link rel="stylesheet" data-font href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Spline+Sans+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="../css/site.css?v=476c5a92">
+<link rel="stylesheet" href="../css/rooms/float32array.css?v=8cfb5fed">
+<script type="module" src="../js/rooms/float32array.js?v=0e8c3d82"></script>
+<script>document.documentElement.offsetWidth;addEventListener('pagereveal',function(e){window.slit=e.viewTransition})</script>
 </head>
-<body class="room" data-room="float32array" data-ink="dark" style="--bg:#dfe7f1;--room:#3bd2e6">
+<body class="room" data-room="float32array" data-ink="dark" style="--bg:#dfe7f1;--room:#3bd2e6;--wide:url(data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAAAwBQCdASowAB4APqFCnkmmJCMhNVgMAMAUCWcAvKRFbWXWSli0w7lT4nEfzGLIg63kQAD++hBk+/FnWg19zltFWM9u8Cj+ilxEHHwhUYNbJ8Zw6WWJ5ueJeVS78pfy9fpc4c9+vuolOs+XuNYAmikX4kx7NNThM+x0R2DQ/gQ+3IPHIR87Kxi0muuyy6h2mXGku6vYgRblTAAA);--tall:url(data:image/webp;base64,UklGRu4AAABXRUJQVlA4IOIAAABwBgCdASoaADIAPrFIn0onJCKhsBQMAOAWCWMAxrwIF0BKsW5ZUkGm6xCqqZKId4dgc3RXv6GU+ov0vfAA/vis1ZmGTyAV7UTVXfDQ47/MocINjdNBTrbdgc+VBay73H48WKAW5xDIU1xP9HX+Jh/duMetl/ACt1L25y6mvN6BsuBxh8mktEYbkL0u0FNZlFykKb1Twmshz0ppeLBilMB2zk91uIRoriMgfCc7ITTf0gd0difTp9fAk79Q8E6UcPGJMEEtv7iQJWiISqz72fN7UE7lzC7RyJ3eDACSHoZOwAAA)">
 <a class="skip" href="#label">Skip to the label</a>
 <header class="top">
 <a class="logo" href="../index.html" aria-label="RAY, all 32 rooms"><svg class="word " viewBox="0 0 495 100" role="img" aria-label="RAY 20"><path class="ray" transform="translate(0)" d="M0 0H51A30 30 0 0 1 64 57L79.900 85.400L72 100H47L36 78V100H0Z"/><path class="ray" transform="translate(79)" d="M54 0L108 100H0Z"/><path class="ray" transform="translate(141)" d="M0 0H38L50 25L62 0H100L69 60V100H54Z"/><path transform="translate(248)" d="M0 0H34V16H18V84H34V100H0Z"/><path transform="translate(289)" d="M0 0H46A32 32 0 0 1 78 32V36L48 66V70H78V100H0V68L36 37V31H0Z"/><path transform="translate(374)" d="M40 0A40 50 0 1 1 40 100A40 50 0 1 1 40 0Z"/><path transform="translate(461)" d="M0 0H34V100H0V84H16V16H0Z"/></svg></a>
@@ -45,7 +49,7 @@ for (let i = 0; i &lt; 1176; i++) {
 }
 for (let c = 0; c &lt; 96; c++) if (a3[c] &lt; 0) a3[c] = 0;</code></pre>
 <p class="says">This is the third layer, all of it, and it runs again whenever your pen moves.</p>
-<p class="by">Claude added this room. The network and its training are plain JavaScript, with no library for either. No real person’s handwriting was collected. 248 lines of code.</p>
+<p class="by">Claude added this room. The network and its training are plain JavaScript, with no library for either. No real person’s handwriting was collected. 249 lines of code.</p>
 <p class="still"><button type="button" class="chip" data-motion aria-pressed="false"><span>Reduce motion</span></button></p>
 </div>
 </main>

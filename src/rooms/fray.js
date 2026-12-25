@@ -149,9 +149,11 @@ const fibres = () => paper(256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.f
 const planks = () => paper(1024, 512, (g, w, h) => { g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 900; i++) { const y = rnd() * h, x = rnd() * w, len = 200 + rnd() * 900, b = rnd() < 0.5; g.strokeStyle = b ? `rgba(60,128,128,${0.05 + rnd() * 0.12})` : `rgba(196,128,128,${0.05 + rnd() * 0.12})`; g.lineWidth = 0.6 + rnd() * rnd() * 5; const a = 5 + rnd() * 9, ph = rnd() * 6; for (const ox of [-w, 0]) for (const oy of [-h, 0, h]) { g.beginPath(); for (let k = 0; k <= 24; k++) { const X = x + ox + len * k / 24, Y = y + oy + Math.sin(k * 0.26 + ph) * a * 0.4; k ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke(); } }
   for (let i = 0; i < 60; i++) { const x = rnd() * w, y = rnd() * h, r = 40 + rnd() * 120; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); const b = rnd() < 0.5 ? 60 : 196; q.addColorStop(0, `rgba(128,${b},128,.12)`); q.addColorStop(1, `rgba(128,${b},128,0)`); g.fillStyle = q; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } } });
-const leaves = () => paper(512, 512, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.filter = 'blur(3px)'; g.fillStyle = '#fff'; g.strokeStyle = '#fff';
+/* soft without the canvas's own filter, which Safari ignores: twice down to a quarter, by halves, and up again */
+const soften = (g, w, h) => { for (let k = 0; k < 2; k++) { let from = g.canvas; for (const n of [2, 4]) { const c = document.createElement('canvas'); c.width = w / n; c.height = h / n; c.getContext('2d').drawImage(from, 0, 0, w / n, h / n); from = c; } g.drawImage(from, 0, 0, w, h); } };
+const leaves = () => paper(512, 512, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.strokeStyle = '#fff';
   const twig = (x, y, a, n, size) => { for (let i = 0; i < n; i++) { const nx = x + Math.cos(a) * size * 0.8, ny = y + Math.sin(a) * size * 0.8; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); for (const s of [-1, 1]) { const b = a + s * (0.75 + rnd() * 0.35), l = size * (1.1 + rnd() * 0.5) * (1 - i / n * 0.45), wd = l * 0.27; g.save(); g.translate(nx, ny); g.rotate(b); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.45, -wd * 1.5, l, 0); g.quadraticCurveTo(l * 0.45, wd * 1.5, 0, 0); g.fill(); g.restore(); } x = nx; y = ny; a += (rnd() - 0.42) * 0.32; } };
-  twig(30, 60, 0.35, 8, 44); twig(500, 470, 3.6, 7, 42); twig(20, 480, -0.7, 5, 36); });
+  twig(30, 60, 0.35, 8, 44); twig(500, 470, 3.6, 7, 42); twig(20, 480, -0.7, 5, 36); soften(g, w, h); });
 
 /* ---------------------------------------------------------------- the room */
 start(async () => {

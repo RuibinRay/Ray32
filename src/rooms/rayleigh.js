@@ -8,7 +8,7 @@
 import { Stage, calm, CAP, device } from '../engine/stage.js';
 import { room, start, el } from '../engine/frame.js';
 import { context, Program, pass, texture, target, GLSL } from '../engine/gl.js';
-import { clamp, lerp, rng, smooth, hexLinear, TAU } from '../engine/math.js';
+import { clamp, lerp, rng, smooth, hexLinear, TAU, upright } from '../engine/math.js';
 import { GLYPHS } from '../glyphs.js';
 
 /* sim:start ------------------------------------------------------- the letters */
@@ -516,7 +516,7 @@ start(() => {
   let W = 1, H = 1, E = 1, D = 1, small = false, water, letters = [], crowd, level = 0, acc = 0, hand = null, open = false, swirl = 0, tilt = 0, lean = 0, pour = null, filling = false, stirred = 0, grain = 1;
   const VERMILION = hexLinear('#ff5a2b'), WHITE = [0.90, 0.925, 0.935];
   function tank() {
-    W = stage.w; H = stage.h - LOW; small = W < 720; level = H * (small ? 0.50 : 0.47); hand = null; open = false; filling = false; swirl = 0; acc = 0;
+    W = stage.w; H = stage.h - LOW; small = upright(W, stage.h); level = H * (small ? 0.50 : 0.47); hand = null; open = false; filling = false; swirl = 0; acc = 0;
     const cell = Math.max(6.4, Math.sqrt(W * level * REST / 16500)) * grain; water = new Water(W, H, cell, MAX); water.hole.x = W * (small ? 0.437 : bare ? 0.24 : 0.685); /* filmed without the frame, a caption stands where the drain is */ water.hole.r = small ? 19 : 30;
     const word = small ? 'RAY' : 'RAYLEIGH', gap = small ? 9 : 13, sum = [...word].reduce((s, c) => s + GLYPHS[c].w, 0), k = small ? (W * 0.83 - gap * 2) / sum : Math.min((W * 0.80 - gap * 7) / sum, H * 0.0021);
     let x = (W - sum * k - gap * (word.length - 1)) / 2; letters = [...word].map((c, i) => { const b = new Letter(c, k); b.paint = i < 3 ? VERMILION : WHITE; b.home = x + GLYPHS[c].w * k / 2 + b.ox * k; b.x = b.home; b.y = level + b.float; b.turn(); x += GLYPHS[c].w * k + gap; return b; });
@@ -609,13 +609,13 @@ start(() => {
   const line = (X) => { const c = clamp(X / water.h + 0.5, 1, water.nx - 2.001), i = c | 0; return lerp(calmH[i], calmH[i + 1], c - i); };
 
   function draw(t, dt) {
-    const w = water, R = w.gap * 2.35, win = [W, H], slow = calm() ? 0.35 : 1;
+    const w = water, R = w.gap * 2.35, win = [W, H], slow = calm() ? 0.35 : 1, hk = 1 - Math.exp(-dt * 48);
     const px = P.user || P.auto ? P.nx : 0, py = P.user || P.auto ? P.ny : 0, ek = 1 - Math.exp(-dt * 2.2); ex += (px * 0.055 * W * slow - ex) * ek; ey += (py * 0.05 * H * slow - ey) * ek;
     const eye = [W * 0.5 + ex, H * 0.735 + ey];
     /* heights of the surface for the light, a little calmer than the water itself */
     for (let i = 1; i < w.nx - 1; i++) heights[i] = w.surface((i - 0.5) * w.h); heights[0] = heights[1]; heights[w.nx - 1] = heights[w.nx - 2];
     for (let k = 0; k < 2; k++) { let a = heights[0]; for (let i = 1; i < w.nx - 1; i++) { const b = heights[i]; heights[i] = (a + 2 * b + heights[i + 1]) * 0.25; a = b; } }
-    for (let i = 0; i < w.nx; i++) calmH[i] += (heights[i] - calmH[i]) * 0.55; tH.put(calmH); tB.put(w.blurBulk(small ? 4 : 5));
+    for (let i = 0; i < w.nx; i++) calmH[i] += (heights[i] - calmH[i]) * hk; tH.put(calmH); tB.put(w.blurBulk(small ? 4 : 5));
     /* 1. the web of light that small ripples throw */
     into(tK); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); add(true); gl.bindVertexArray(none); const nw = stage.scale < 0.8 || small ? 130 : 190; PR.web.use().set({ t: t * 1.0 * (0.4 + 0.6 * slow), depth: 1.25, n: nw }); gl.drawArrays(gl.TRIANGLES, 0, nw * nw * 6); gl.bindTexture(gl.TEXTURE_2D, tK.tex); gl.generateMipmap(gl.TEXTURE_2D);
     /* 2. every drop adds its share to a map of the water */
@@ -625,7 +625,7 @@ start(() => {
     const box = new Float32Array(N8 * 4), org = new Float32Array(N8 * 4), paint = new Float32Array(N8 * 3); letters.forEach((b, i) => { box.set(b.out ? [-9e3, -9e3, 1, 0] : [b.bx, b.by, b.c, b.s], i * 4); org.set([0, 0, b.k, 0], i * 4); paint.set(b.paint, i * 3); });
     PR.let.use().set({ win, box, org, tG, rows: 1 }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, letters.length); gl.disable(gl.DEPTH_TEST);
     /* 4. sunbeams through the big waves */
-    amp += ((0.6 + 0.6 * Math.min(1, Math.sqrt(w.energy) / 120)) * (0.5 + 0.5 * slow) - amp) * 0.05; pass(gl, PR.rays, { tH, tL, win, dx: step, h: w.h, cols: w.nx - 2, t, amp }, tR);
+    amp += ((0.6 + 0.6 * Math.min(1, Math.sqrt(w.energy) / 120)) * (0.5 + 0.5 * slow) - amp) * (1 - Math.exp(-dt * 3.1)); pass(gl, PR.rays, { tH, tL, win, dx: step, h: w.h, cols: w.nx - 2, t, amp }, tR);
     into(tC0); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); add(true); gl.bindVertexArray(none); PR.shaft.use().set({ tR, win, dx: step, thin: 1.7 * W / tC0.w }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 54, tR.w - 1); add(false); pass(gl, PR.soft, { tC: tC0, px: [1 / tC0.w, 1 / tC0.h] }, tC);
     /* 5. look through the glass */
     const seen = { tS, tL, tC, tK, tB, tH, win, eye, cells: [w.nx, w.ny], pr: stage.pr, E, D, T: t, h: w.h, low: LOW, cols: w.nx - 2, amp, R, M, hole: [w.hole.x, w.hole.r, open ? 1 : 0], swirl, plug: open ? 1 : 0, paint, words: bare ? [-999, -999] : small ? [250, 160] : [390, 218] };

@@ -3,8 +3,8 @@
  * For every column of the picture one ray runs over the plan until it meets a hedge. That is all the geometry there is:
  * one row of numbers. Everything else (leaves, gravel, low sun, haze) is worked out per pixel from that row.
  */
-import { Stage, calm, params, CAP } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
+import { Stage, calm, params, CAP, warming } from '../engine/stage.js';
+import { room, start, el, reading } from '../engine/frame.js';
 import { warm, context, Program, pass, texture, target, GLSL, VERT, HEAD } from '../engine/gl.js';
 import { clamp, lerp, damp, smooth, roomHex, rng } from '../engine/math.js';
 
@@ -28,18 +28,19 @@ void main(){
   }
   /* a rounder normal than the short straight pieces have */
   vec2 p = uEye + d * near + n * .32; vec2 g = vec2(sd(p + vec2(.2, 0.)) - sd(p - vec2(.2, 0.)), sd(p + vec2(0., .2)) - sd(p - vec2(0., .2))); if (dot(g, n) > .1) n = normalize(normalize(g) + n * .35);
-  o = vec4(near, u, n);
+  o = exactly(vec4(near, u, n));
 }`;
 const HUNG = `
-uniform sampler2D uCol; uniform vec4 uArt[8]; uniform vec2 uEye, uF, uR; uniform float uW, uFocal, uHalf;
+uniform EXACT uCol; uniform vec4 uArt[8]; uniform vec2 uEye, uF, uR; uniform float uW, uFocal, uHalf;
 bool hit(vec2 d, vec2 p, vec2 q, out float t, out float k){ vec2 a = p - uEye, e = q - p; float c = d.x * e.y - d.y * e.x; t = (a.x * e.y - a.y * e.x) / c; k = (a.x * d.y - a.y * d.x) / c; return t > 0. && k >= 0. && k <= 1.; }
 void main(){ /* x how far, y where across the frame (over 10: its side), z which one, w where across the soft shadow around it */
-  vec2 d = uF + uR * (gl_FragCoord.x - uW * .5) / uFocal; float t, k, near = texelFetch(uCol, ivec2(gl_FragCoord.x, 0), 0).x; o = vec4(1e4, 0., -1., 1e3);
+  vec2 d = uF + uR * (gl_FragCoord.x - uW * .5) / uFocal; float t, k, near = exact(uCol, ivec2(gl_FragCoord.x, 0)).x; vec4 h = vec4(1e4, 0., -1., 1e3);
   for (int i = 0; i < 8; i++) {
     vec4 a = uArt[i]; if (dot(d, a.zw) > 0.) continue; vec2 g = vec2(-a.w, a.z), c = a.xy;
-    if (hit(d, c - g * (uHalf + .5), c + g * (uHalf + .5), t, k)) { float x = (k - .5) * 2. * (uHalf + .5); if (abs(x) <= uHalf) { if (t < o.x) o.xyz = vec3(t, x, float(i)); } if (abs(t - near) < .4) o.w = x; }
-    for (int s = 0; s < 2; s++) { vec2 e = c + g * uHalf * (s == 0 ? -1. : 1.); if (hit(d, e, e - a.zw * .12, t, k) && t < o.x) o.xyz = vec3(t, (s == 0 ? 11. : 13.) + k, float(i)); }
+    if (hit(d, c - g * (uHalf + .5), c + g * (uHalf + .5), t, k)) { float x = (k - .5) * 2. * (uHalf + .5); if (abs(x) <= uHalf) { if (t < h.x) h.xyz = vec3(t, x, float(i)); } if (abs(t - near) < .4) h.w = x; }
+    for (int s = 0; s < 2; s++) { vec2 e = c + g * uHalf * (s == 0 ? -1. : 1.); if (hit(d, e, e - a.zw * .12, t, k) && t < h.x) h.xyz = vec3(t, (s == 0 ? 11. : 13.) + k, float(i)); }
   }
+  o = exactly(h);
 }`;
 /* how far it is from every spot to the nearest hedge in the direction of the sun */
 const LIT = `uniform sampler2D uGround; uniform vec2 uSize, uSun, uRes; float sd(vec2 p){ return (texture(uGround, p / uSize).r * 255. - 128.) / 50.; }
@@ -64,7 +65,7 @@ void main(){
 
 const COMMON = `
 const float H = ${H.toFixed(2)}, HANG = ${HANG.toFixed(2)};
-uniform sampler2D uCol, uHung, uGround, uLit, uLamp, uSkyA, uSkyB; uniform vec3 uEye, uSun; uniform vec2 uF, uR, uRes, uSize; uniform float uFocal, uHoriz, uTan, uDusk, uTime;
+uniform EXACT uCol, uHung; uniform sampler2D uGround, uLit, uLamp, uSkyA, uSkyB; uniform vec3 uEye, uSun; uniform vec2 uF, uR, uRes, uSize; uniform float uFocal, uHoriz, uTan, uDusk, uTime;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 float sd(vec2 p){ return (texture(uGround, p / uSize).r * 255. - 128.) / 50.; }
 /* is this spot in the sun? */
@@ -90,7 +91,7 @@ vec3 bare(float x, float slope, vec4 c, vec4 a){
   float n = 48., k = floor(X * n), cx = abs(x - (k + .5) / n * uRes.x), on = tf < tw || z > H ? .16 : 1.; b += hue(k / (n - 1.)) * smoothstep(1.6, .4, cx) * on * .8;
   if (X > uSweep.y) b = vec3(.0070, .0165, .0055); return b + vec3(1.) * exp(-abs(X - uSweep.y) * uRes.x * .16) * 1.6 * step(uSweep.y, .999);
 }`;
-const FLAT = COMMON + BARE + `void main(){ vec2 fc = gl_FragCoord.xy; o = vec4(bare(fc.x, (fc.y - uHoriz) / uFocal, texelFetch(uCol, ivec2(fc.x, 0), 0), texelFetch(uHung, ivec2(fc.x, 0), 0)), 1.); }`;
+const FLAT = COMMON + BARE + `void main(){ vec2 fc = gl_FragCoord.xy; o = vec4(bare(fc.x, (fc.y - uHoriz) / uFocal, exact(uCol, ivec2(fc.x, 0)), exact(uHung, ivec2(fc.x, 0))), 1.); }`;
 
 const SCENE = COMMON + FAN + BARE + `
 uniform sampler2D uLeafC, uLeafS, uStoneC, uStoneS, uSites; uniform vec2 uCourt, uAxis; uniform float uSeen[8];
@@ -151,14 +152,14 @@ vec3 framed(vec4 a, float z, vec3 p, float t, vec3 V, vec2 n2){
 
 void main(){
   vec2 fc = gl_FragCoord.xy; float slope = (fc.y - uHoriz) / uFocal, X = fc.x / uRes.x; vec2 d2 = uF + uR * (fc.x - uRes.x * .5) / uFocal; vec3 D = vec3(d2, slope), V = normalize(D);
-  vec4 c = texelFetch(uCol, ivec2(fc.x, 0), 0), a = texelFetch(uHung, ivec2(fc.x, 0), 0);
+  vec4 c = exact(uCol, ivec2(fc.x, 0)), a = exact(uHung, ivec2(fc.x, 0));
   /* a wall ends where its last ray ends, but leaves stick out past the corner */
-  for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1., big = uRes.x * .034, far1 = c.x - .35; vec4 c1 = texelFetch(uCol, ivec2(clamp(fc.x + s * big, 0., uRes.x - 1.), 0), 0); if (c1.x > min(far1, 16.)) continue;
-    float lo = 0., hi = big; for (int i = 0; i < 6; i++) { float m = (lo + hi) * .5; vec4 q = texelFetch(uCol, ivec2(clamp(fc.x + s * m, 0., uRes.x - 1.), 0), 0); if (q.x < far1) { hi = m; c1 = q; } else lo = m; }
+  for (int k = 0; k < 2; k++) { float s = k == 0 ? -1. : 1., big = uRes.x * .034, far1 = c.x - .35; vec4 c1 = exact(uCol, ivec2(clamp(fc.x + s * big, 0., uRes.x - 1.), 0)); if (c1.x > min(far1, 16.)) continue;
+    float lo = 0., hi = big; for (int i = 0; i < 6; i++) { float m = (lo + hi) * .5; vec4 q = exact(uCol, ivec2(clamp(fc.x + s * m, 0., uRes.x - 1.), 0)); if (q.x < far1) { hi = m; c1 = q; } else lo = m; }
     float gap = hi * c1.x / uFocal, zz = uEye.z + slope * c1.x; if (gap > .09 || zz > H) continue; vec2 q = vec2(c1.y + s * gap, zz); float r = textureLod(uLeafS, q * .5, clamp(log2(c1.x) - .5, 0., 5.)).b; if (gap < (r - .52) * .17) { c = vec4(c1.x, q.x, c1.zw); break; } }
   float tw = c.x, tf = slope < 0. ? -uEye.z / slope : 1e4, t = min(tw, tf), z = uEye.z + slope * tw; vec3 col, S = sky(V);
   float art = a.x < tw + .02 && a.x < tf && abs(uEye.z + slope * a.x - HANG) < uHalf.y ? 1. : 0.;
-  if (art > .5) { t = a.x; vec3 p = uEye + D * t; vec2 n = texelFetch(uHung, ivec2(fc.x, 0), 0).z >= 0. ? c.zw : c.zw; col = framed(a, p.z, p, t, V, n); }
+  if (art > .5) { t = a.x; vec3 p = uEye + D * t; vec2 n = exact(uHung, ivec2(fc.x, 0)).z >= 0. ? c.zw : c.zw; col = framed(a, p.z, p, t, V, n); }
   else if (tf < tw) { col = gravel(uEye.xy + d2 * tf, tf, V); }
   else {
     float gone = 1.; vec3 h = z < H + .12 ? hedge(uEye + D * tw, c.zw, c.y, tw, V, gone) : vec3(0.);
@@ -168,7 +169,7 @@ void main(){
   }
   /* air */
   float T = exp(-t * .016); vec3 far = mix(sky(normalize(vec3(d2, .05))), vec3(.36, .30, .30), .35) * mix(.55, 1., uDusk); if (t < 59.) col = mix(far * .8, col, T);
-  if (X > uSweep.x - .01) col = mix(col, bare(fc.x, slope, texelFetch(uCol, ivec2(fc.x, 0), 0), a), smoothstep(.0, .012, X - uSweep.x)) + vec3(1., .9, .6) * exp(-abs(X - uSweep.x) * uRes.x * .22) * .9 * step(.001, uSweep.x) * step(uSweep.x, .999);
+  if (X > uSweep.x - .01) col = mix(col, bare(fc.x, slope, exact(uCol, ivec2(fc.x, 0)), a), smoothstep(.0, .012, X - uSweep.x)) + vec3(1., .9, .6) * exp(-abs(X - uSweep.x) * uRes.x * .22) * .9 * step(.001, uSweep.x) * step(uSweep.x, .999);
   o = vec4(max(col, 0.), 1.);
 }`;
 
@@ -176,7 +177,7 @@ void main(){
 const HAZE = COMMON + `
 void main(){
   vec2 fc = gl_FragCoord.xy / vec2(textureSize(uCol, 0).x, 1.); vec2 px = gl_FragCoord.xy * 3.; float slope = (px.y - uHoriz) / uFocal; vec2 d2 = uF + uR * (px.x - uRes.x * .5) / uFocal; vec3 D = vec3(d2, slope); float len = length(D);
-  float tw = texelFetch(uCol, ivec2(clamp(px.x, 0., uRes.x - 1.), 0), 0).x, tf = slope < 0. ? -uEye.z / slope : 1e4, t = min(tw, tf); if (tf > tw && uEye.z + slope * tw > H) t = min(t + 8., 40.); t = min(t, 34.);
+  float tw = exact(uCol, ivec2(clamp(px.x, 0., uRes.x - 1.), 0)).x, tf = slope < 0. ? -uEye.z / slope : 1e4, t = min(tw, tf); if (tf > tw && uEye.z + slope * tw > H) t = min(t + 8., 40.); t = min(t, 34.);
   float j = ign(gl_FragCoord.xy), s = 0.; const float N = 20.; for (float i = 0.; i < N; i++) { float a = (i + j) / N; float q = a * a * t; vec3 p = uEye + D * q; if (p.z > H + 1.6) break; s += (p.z > H ? 1. : inSun(p, 0.)) * 2. * a * t / N * exp(-p.z * .35 - q * .05); }
   float m = dot(D / len, uSun), g = .70, ph = (1. - g * g) / pow(1. + g * g - 2. * g * m, 1.5) * .0796 + .030; o = vec4(sunColor() * vec3(1., .84, .62) * s * len * ph * .026, 1.);
 }`;
@@ -195,7 +196,7 @@ vec3 around(vec3 ro, vec3 rd){
   vec2 p = ro.xy + d * t; vec3 c = textureLod(uLeafC, vec2(p.x + p.y, z) * .5, 2.5).rgb; c = c * c * .32; return c * (skyColor() * mix(.5, 1.1, z / H) + SC * inSun(vec3(p - d * .1, z), 0.) * .5 + lampColor() * textureLod(uLamp, (p - d * .16) / uSize, 0.).r * exp(-z * 1.5) * 1.1);
 }
 void main(){
-  vec2 fc = gl_FragCoord.xy; float slope = (fc.y - uHoriz) / uFocal; vec2 d2 = uF + uR * (fc.x - uRes.x * .5) / uFocal; vec3 D = vec3(d2, slope); float len = length(D), tw = texelFetch(uCol, ivec2(fc.x, 0), 0).x, tf = slope < 0. ? -uEye.z / slope : 1e4, end = min(tw, tf); if (uEye.z + slope * tw > H) end = tf;
+  vec2 fc = gl_FragCoord.xy; float slope = (fc.y - uHoriz) / uFocal; vec2 d2 = uF + uR * (fc.x - uRes.x * .5) / uFocal; vec3 D = vec3(d2, slope); float len = length(D), tw = exact(uCol, ivec2(fc.x, 0)).x, tf = slope < 0. ? -uEye.z / slope : 1e4, end = min(tw, tf); if (uEye.z + slope * tw > H) end = tf;
   vec2 rel = uEye.xy - uCourt; vec3 ro = vec3(dot(rel, uAxis), dot(rel, vec2(-uAxis.y, uAxis.x)), uEye.z), rd = vec3(dot(d2, uAxis), dot(d2, vec2(-uAxis.y, uAxis.x)), slope); vec3 add = vec3(0.), col = vec3(0.); float cover = 0.; float day = 1. - smoothstep(.1, .6, uDusk), front = 1e4;
   float L = length(vec2(A, B)); nn[0] = vec3(0., 0., -1.); dd[0] = 0.; nn[1] = vec3(A, 0., B) / L; dd[1] = A * B / L; nn[2] = vec3(-A, 0., B) / L; dd[2] = dd[1]; nn[3] = vec3(0., 1., 0.); dd[3] = DP; nn[4] = vec3(0., -1., 0.); dd[4] = DP;
   vec3 r0 = ro - vec3(0., 0., PL), R = rd / len; float t0, t1; vec3 n0;
@@ -225,7 +226,7 @@ const MOTE_V = `precision highp sampler2D;` + COMMON + `out vec4 v; float h1(flo
 void main(){
   float i = float(gl_VertexID); vec3 s = vec3(h1(i + 1.), h1(i * 1.7 + 3.), h1(i * 2.3 + 7.)), w = vec3(sin(uTime * .31 + i), cos(uTime * .27 + i * 1.3), sin(uTime * .23 + i * .7)) * .22 + vec3(.06, .04, .02) * uTime;
   vec3 p = vec3(mod(s.xy * 9. + w.xy - uEye.xy, 9.) - 4.5 + uEye.xy, mod(s.z * 2.7 + w.z, 2.7) + .08); vec2 d = p.xy - uEye.xy; float t = dot(d, uF), x = dot(d, uR) / t * uFocal + uRes.x * .5; gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; v = vec4(0.);
-  if (t < .5 || x < 0. || x >= uRes.x || texelFetch(uCol, ivec2(x, 0), 0).x < t) return; float edge = smoothstep(4.4, 3.4, length(d)), m = max(dot(normalize(vec3(d, p.z - uEye.z)), uSun), 0.);
+  if (t < .5 || x < 0. || x >= uRes.x || exact(uCol, ivec2(x, 0)).x < t) return; float edge = smoothstep(4.4, 3.4, length(d)), m = max(dot(normalize(vec3(d, p.z - uEye.z)), uSun), 0.);
   float fly = step(h1(i * 3.1), .10) * smoothstep(.5, 1., uDusk) * pow(max(sin(uTime * (.9 + s.x) + i * 5.), 0.), 6.); v.rgb = sunColor() * inSun(p, 0.) * (.016 + .11 * pow(m, 5.)) * edge + vec3(.75, 1., .22) * fly * 5. * edge;
   gl_Position = vec4(x / uRes.x * 2. - 1., ((p.z - uEye.z) / t * uFocal + uHoriz) / uRes.y * 2. - 1., 0., 1.); float px = (.006 + .007 * s.z + .05 * step(.001, fly) + .010 * smoothstep(1.6, .5, t)) / t * uFocal; gl_PointSize = clamp(px, 1.5, 22.); v.a = min(1., px / 1.5) * mix(1., .25, smoothstep(4., 18., px)); }`;
 const MOTE_F = `in vec4 v; void main(){ float r = length(gl_PointCoord - .5) * 2.; o = vec4(v.rgb * v.a * (exp(-r * r * 5.) - .0067) * smoothstep(1., .8, r) * 1.6, 0.); }`;
@@ -246,7 +247,7 @@ void main(){ vec2 u = gl_FragCoord.xy / uRes, hx = .9 / vec2(textureSize(uHaze, 
 
 /* pictures are unpacked away from the page's own thread, so that nothing stands still meanwhile */
 const picture = async (src, more) => { const r = await fetch(src); if (!r.ok) throw new Error('missing ' + src); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...more }); };
-const blank = () => { const c = new OffscreenCanvas(1024, 640), x = c.getContext('2d'); x.fillStyle = '#d9d2bf'; x.fillRect(0, 0, 1024, 640); return createImageBitmap(c); };
+const blank = () => { const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 640 }), x = c.getContext('2d'); x.fillStyle = '#d9d2bf'; x.fillRect(0, 0, 1024, 640); return createImageBitmap(c); };
 const breath = () => new Promise((ok) => setTimeout(ok, 24));
 /* waits until the graphics chip has caught up; asking it anything earlier would stop the page */
 const settle = async (gl) => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 900 && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED; i++) await new Promise((ok) => setTimeout(ok, 10)); gl.deleteSync(f); };
@@ -271,7 +272,7 @@ start(async () => {
   const segs = []; let run = 0; for (const l of maze.lines) { const n = l.length / 2, first = segs.length, from = run, pt = (i) => [l[(i % n) * 2], l[(i % n) * 2 + 1]]; const [a, b] = [pt(0), pt(1)], ln = Math.hypot(b[0] - a[0], b[1] - a[1]), ok = sd((a[0] + b[0]) / 2 + (b[1] - a[1]) / ln * .3, (a[1] + b[1]) / 2 - (b[0] - a[0]) / ln * .3) > 0; for (let i = 0; i < n; i++) { let p = pt(i), q = pt(i + 1); if (!ok) { p = pt(n - i); q = pt(n - i - 1 + n); } const s = Math.hypot(q[0] - p[0], q[1] - p[1]); if (s < 1e-4) continue; segs.push([...p, ...q, run, s, 1]); run += s; } const len = run - from, fit = Math.max(1, Math.round(len / 2)) * 2 / len; for (let i = first; i < segs.length; i++) { segs[i][4] = from + (segs[i][4] - from) * fit; segs[i][6] = fit; } run = from + len * fit + 3.7; }
   const N = segs.length, segData = new Float32Array(N * 8); segs.forEach((s, i) => { segData.set(s.slice(0, 4), i * 4); segData.set([s[4], s[5], s[6], 0], (N + i) * 4); }); const segTex = texture(gl, null, { w: N, h: 2, format: 'rgba32f', filter: gl.NEAREST, data: segData });
 
-  const prog = (f) => new Program(gl, f), G1 = { cast: prog(CAST), hung: prog(HUNG), lit: prog(LIT), flat: prog(FLAT), down: prog(DOWN), blur: prog(BLUR), post: prog(POST), mote: new Program(gl, MOTE_F, MOTE_V) };
+  const prog = (f) => new Program(gl, f), far = HEAD.replace('out vec4', 'out EXACT4'), G1 = { cast: prog(far + CAST), hung: prog(far + HUNG), lit: prog(LIT), flat: prog(FLAT), down: prog(DOWN), blur: prog(BLUR), post: prog(POST), mote: new Program(gl, MOTE_F, MOTE_V) };
   /* the four long programs are built in the background where the browser can do that */
   const KHR = gl.getExtension('KHR_parallel_shader_compile'), slow = Object.entries({ sky: SKY, haze: HAZE, glass: GLASS, scene: SCENE }).map(([name, fs]) => { const p = gl.createProgram(); for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, HEAD + fs]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); return { name, fs, p }; });
   const compiled = () => !KHR || slow.every((s) => gl.getProgramParameter(s.p, KHR.COMPLETION_STATUS_KHR));
@@ -287,7 +288,7 @@ start(async () => {
   let lampMap = target(gl, 4, 4, { format: 'r16f' }), lamps = null;
   const lightUp = () => { if (lamps) return; const r = rng(7), out = []; for (let i = 0, next = 1; i < N && out.length < 64; i++) { const s = segs[i]; while (next < s[4] + s[5] && out.length < 64) { const k = (next - s[4]) / s[5]; if (k >= 0) { const x = s[0] + (s[2] - s[0]) * k + s[3 - 0] * 0, y = s[1] + (s[3] - s[1]) * k, nx = (s[3] - s[1]) / s[5], ny = -(s[2] - s[0]) / s[5]; const q = [x + nx * .2, y + ny * .2]; if (sd(...q) > .08 && !out.some((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) < 3.2)) out.push(q); } next += 5.2 + r() * 1.5; } } lamps = out; lampMap = target(gl, W, HH, { format: 'r16f' }); const p = prog(LAMP), flat = new Float32Array(128); out.forEach((o, i) => flat.set(o, i * 2)); pass(gl, p, { uGround: T.ground, uSize: SIZE, uRes: [W, HH], uL: flat, uN: out.length }, lampMap); };
 
-  const finish = () => { for (const s of slow) { if (!gl.getProgramParameter(s.p, gl.LINK_STATUS)) { G1[s.name] = prog(s.fs); continue; } const P0 = (G1[s.name] = Object.create(Program.prototype)); Object.assign(P0, { gl, p: s.p, u: {} }); let unit = 0; for (let i = 0, n = gl.getProgramParameter(s.p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(s.p, i); P0.u[a.name.replace('[0]', '')] = { loc: gl.getUniformLocation(s.p, a.name), type: a.type, size: a.size, unit: a.type === gl.SAMPLER_2D ? unit++ : -1 }; } }
+  const finish = () => { for (const s of slow) { if (!gl.getProgramParameter(s.p, gl.LINK_STATUS)) { G1[s.name] = prog(s.fs); continue; } const P0 = (G1[s.name] = Object.create(Program.prototype)); Object.assign(P0, { gl, p: s.p, u: Program.table(gl, s.p) }); }
     pass(gl, G1.sky, { uRes: [2048, 512], uSun: SUN, uNight: 0 }, skyA); pass(gl, G1.sky, { uRes: [2048, 512], uSun: SUN, uNight: 1 }, skyB); full = true; window.__ready = true; };
   if (CAP) { await dressed; finish(); }
 
@@ -295,7 +296,7 @@ start(async () => {
   let R = null, pw = 0, ph = 0, still = null, PS = 1; const V = { focal: 800, horiz: .5, tall: false, shade: [0, 0, 1, 1], bar: .1 };
   const resize = (w, h) => {
     const cw = cv.width, ch = cv.height; if (R) for (const t of Object.values(R)) t.free?.(); const hw = Math.ceil(cw / 3), hh = Math.ceil(ch / 3), q = [cw >> 2, ch >> 2], e = [cw >> 4, ch >> 4];
-    R = { col: target(gl, cw, 1, { format: 'rgba32f', filter: gl.NEAREST }), hung: target(gl, cw, 1, { format: 'rgba32f', filter: gl.NEAREST }), scene: target(gl, cw, ch), haze: target(gl, hw, hh), a: target(gl, ...q), b: target(gl, ...q), c: target(gl, ...e), d: target(gl, ...e) };
+    R = { col: target(gl, cw, 1, { format: 'exact', filter: gl.NEAREST }), hung: target(gl, cw, 1, { format: 'exact', filter: gl.NEAREST }), scene: target(gl, cw, ch), haze: target(gl, hw, hh), a: target(gl, ...q), b: target(gl, ...q), c: target(gl, ...e), d: target(gl, ...e) };
     V.tall = h > w * 1.05; V.focal = ch / 2 / Math.tan((V.tall ? 80 : 57) * Math.PI / 360); const lab = document.querySelector('.label')?.getBoundingClientRect(); V.shade = lab && lab.height ? [lab.right / w * (V.tall ? 1 : .62), 1 - lab.top / h, V.tall ? 4 : .34, V.tall ? .16 : .30] : [0, 0, .001, .001]; V.bar = 118 / h; V.next = [230 / w, 125 / h]; V.horiz = V.tall ? .56 : .52; layoutPlan();
   };
 
@@ -330,7 +331,7 @@ start(async () => {
   const slide = (dx, dy) => { me.x += dx; me.y += dy; for (let k = 0; k < 3; k++) { const d = sd(me.x, me.y), r = .44; if (d < r) { const e = .06, gx = sd(me.x + e, me.y) - sd(me.x - e, me.y), gy = sd(me.x, me.y + e) - sd(me.x, me.y - e), l = Math.hypot(gx, gy) || 1; me.x += gx / l * (r - d); me.y += gy / l * (r - d); } } const qx = me.x - STATUE[0], qy = me.y - STATUE[1], a = qx * AXIS[0] + qy * AXIS[1], b = -qx * AXIS[1] + qy * AXIS[0]; if (Math.abs(a) < 1.9 && Math.abs(b) < 1.05) { const s = b < 0 ? -1 : 1; me.x += -AXIS[1] * (s * 1.05 - b); me.y += AXIS[0] * (s * 1.05 - b); } };
   const seen = (p, far = 60) => { const dx = p.x - me.x, dy = p.y - me.y, d = Math.hypot(dx, dy); if (d > far || (dx * p.nx + dy * p.ny) > -.1) return 0; const t = castOne(me.x, me.y, dx / d, dy / d); return t > d - .3 ? d : 0; };
 
-  addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('#how:popover-open')) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (/^(Arrow|[wasdqe]$)/.test(k)) { e.preventDefault(); takeOver(); goal = null; keys.add(k); } if (k === 'Enter' && shown && e.target === cv) { link.click(); } if (k === 'r' && !e.target.closest('button,a,input')) bare.click(); });
+  addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || reading()) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (/^(Arrow|[wasdqe]$)/.test(k)) { e.preventDefault(); takeOver(); goal = null; keys.add(k); } if (k === 'Enter' && shown && e.target === cv) { link.click(); } if (k === 'r' && !e.target.closest('button,a,input')) bare.click(); });
   addEventListener('keyup', (e) => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key)); addEventListener('blur', () => keys.clear());
   const footprint = (x, y) => { const sx = (x - stage.w / 2) * stage.pr / V.focal, sl = ((stage.h - y) * stage.pr - horizon()) / V.focal, f = [Math.cos(me.yaw), Math.sin(me.yaw)], d = [f[0] - f[1] * sx, f[1] + f[0] * sx]; return { d, sl }; };
   const horizon = () => cv.height * V.horiz + me.pitch * V.focal;
@@ -379,13 +380,14 @@ start(async () => {
 
   hint(matchMedia('(hover: hover)').matches ? 'Arrow keys to walk, drag to look.' : 'Hold to walk, drag to look.');
   window.__room = { me, pics, sd, set pilot(v) { pilot = v; }, get dusk() { return dusk; }, set dusk(v) { over = v > 0; dusk = v; if (v) lightUp(); }, end: () => { takeOver(); for (const p of pics) p.found = 1; pics[0].found = 0; }, lamps: () => lamps };
-  let bed = null, matT = 0;
+  let bed = null, matT = 0, veil = CAP ? null : warming();
 
   stage.run((dt, t) => {
-    idle += dt; if (P.user && (P.dx || P.dy || P.down)) idle = 0; if (!pilot && idle > 45 && !over && !document.querySelector('#how:popover-open')) { let best = 1e9; route.forEach((p, i) => { const d = Math.hypot(p[0] - me.x, p[1] - me.y); if (d < best && castOne(me.x, me.y, (p[0] - me.x) / d, (p[1] - me.y) / d) > d) { best = d; me.s = along[i]; } }); if (best < 1e9) { pilot = true; lastStop = -1; for (const p of pics) p.found = 0; tell(); } else idle = 0; }
+    idle += dt; if (P.user && (P.dx || P.dy || P.down)) idle = 0; if (!pilot && idle > 45 && !over && !reading()) { let best = 1e9; route.forEach((p, i) => { const d = Math.hypot(p[0] - me.x, p[1] - me.y); if (d < best && castOne(me.x, me.y, (p[0] - me.x) / d, (p[1] - me.y) / d) > d) { best = d; me.s = along[i]; } }); if (best < 1e9) { pilot = true; lastStop = -1; for (const p of pics) p.found = 0; tell(); } else idle = 0; }
     hands(dt); move(dt); look(dt); if (over) dusk = Math.min(1, dusk + dt / (calm() ? 3 : 14));
     if (!full && dressed.done && sweepT > .9 && compiled()) finish();
     sweepT += dt; if (full && sweepT > .75) matT += dt; const e = (x) => x * x * (3 - 2 * x), s1 = calm() ? 1 : e(clamp((sweepT - .05) / 1.05)), s0 = !full ? 0 : calm() ? 1 : e(clamp(matT / 1.35)); bareX = damp(bareX, raw ? -.02 : 1.02, 3.2, dt); const sweep = [Math.min(s0 >= 1 ? 1.1 : s0, bareX > 1 ? 1.1 : bareX), s1 >= 1 ? 1.1 : s1];
+    if (veil) { cv.style.clipPath = s1 < 1 ? `inset(0 ${Math.max(0, 99.6 - s1 * 100).toFixed(2)}% 0 0)` : ''; if (s1 >= 1) { veil(); veil = null; } }   // right of the last column that is cast, the page still shows its first view
     const bobbing = calm() ? 0 : Math.min(1, Math.hypot(me.v, me.side) / 1.6), ez = EYE + Math.sin(me.bob * 6.2832) * .018 * bobbing, sway = Math.sin(me.bob * 3.1416) * .014 * bobbing, F = [Math.cos(me.yaw), Math.sin(me.yaw)], Rr = [-F[1], F[0]], eye = [me.x + Rr[0] * sway, me.y + Rr[1] * sway, ez], cw = cv.width, ch = cv.height;
     pass(gl, G1.cast, { uSeg: segTex, uGround: T.ground, uN: N, uEye: eye.slice(0, 2), uF: F, uR: Rr, uSize: SIZE, uW: cw, uFocal: V.focal }, R.col); pass(gl, G1.hung, { uCol: R.col, uArt: pics8, uEye: eye.slice(0, 2), uF: F, uR: Rr, uW: cw, uFocal: V.focal, uHalf: FRAME[0] }, R.hung);
     const cd = Math.hypot(me.x - STATUE[0], me.y - STATUE[1]), court = cd < 16, U = { uCol: R.col, uHung: R.hung, uGround: T.ground, uLit: lit, uLamp: lampMap, uSkyA: skyA, uSkyB: skyB, uEye: eye, uSun: SUN, uF: F, uR: Rr, uRes: [cw, ch], uSize: SIZE, uFocal: V.focal, uHoriz: horizon(), uTan: TAN, uDusk: dusk, uTime: t };

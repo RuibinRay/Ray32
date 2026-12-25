@@ -142,15 +142,15 @@ const ORDER = ['ray', 'dog', 'ball', 'ghost'];
 /* ---------------------------------------------------------------- shaders */
 const SIM = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
-layout(location = 0) out vec4 oX; layout(location = 1) out vec4 oV;
-uniform sampler2D uX, uV; uniform sampler3D uSA, uSB; uniform float uMorph, uDt, uTight; uniform vec3 uG0, uG1, uHand, uHandV, uWind, uGust; uniform vec4 uPuff; uniform vec3 uOff[25], uHold; uniform vec2 uSlip; uniform float uHeap, uLag;
+layout(location = 0) out EXACT4 oX; layout(location = 1) out EXACT4 oV;
+uniform EXACT uX, uV; uniform sampler3D uSA, uSB; uniform float uMorph, uDt, uTight; uniform vec3 uG0, uG1, uHand, uHandV, uWind, uGust; uniform vec4 uPuff; uniform vec3 uOff[25], uHold; uniform vec2 uSlip; uniform float uHeap, uLag;
 const ivec2 S = ivec2(${NX}, ${NZ}); const float L = ${CELL}, SKIN = .040;
 vec3 x, v, f = vec3(0.), drag = vec3(0.); ivec2 c;
 bool has(ivec2 q){ return q.x >= 0 && q.y >= 0 && q.x < S.x && q.y < S.y; }
-vec3 X(ivec2 o){ return texelFetch(uX, c + o, 0).xyz; }
+vec3 X(ivec2 o){ return exact(uX, c + o).xyz; }
 void thread(ivec2 o, float rest, float k){
   if (!has(c + o)) return; vec3 d = X(o) - x; float l = length(d), e = l - rest;
-  f += d / max(l, 1e-6) * e * (e > 0. ? k : k * .35); drag += texelFetch(uV, c + o, 0).xyz - v;
+  f += d / max(l, 1e-6) * e * (e > 0. ? k : k * .35); drag += exact(uV, c + o).xyz - v;
 }
 /* a line of three points wants to be straight */
 void fold(ivec2 o, float k){
@@ -161,7 +161,7 @@ void fold(ivec2 o, float k){
 }
 float field(vec3 p){ vec3 u = (p - uG0) / uG1; return mix(texture(uSA, u).r, texture(uSB, u).r, uMorph); }
 void main(){
-  c = ivec2(gl_FragCoord.xy); x = texelFetch(uX, c, 0).xyz; v = texelFetch(uV, c, 0).xyz;
+  c = ivec2(gl_FragCoord.xy); x = exact(uX, c).xyz; v = exact(uV, c).xyz;
   thread(ivec2(1,0), L, .44); thread(ivec2(-1,0), L, .44); thread(ivec2(0,1), L, .44); thread(ivec2(0,-1), L, .44);
   thread(ivec2(1,1), L * 1.41421, .035); thread(ivec2(-1,1), L * 1.41421, .035); thread(ivec2(1,-1), L * 1.41421, .035); thread(ivec2(-1,-1), L * 1.41421, .035);
   fold(ivec2(1,0), .0016); fold(ivec2(0,1), .0016);
@@ -185,13 +185,13 @@ void main(){
   vec2 m = vec2(c) * L; float fl = .012 + uHeap * (.13 * pow(.5 + .5 * sin(m.x * 3.9 + 1.7 * sin(m.y * 2.1 + 1.)), 1.6) * (.45 + .55 * sin(m.y * 4.6 + 1.3 * sin(m.x * 1.7)) * sin(m.y * 1.9 + .6)) + .05 * (.5 + .5 * sin(m.x * 8.3 - m.y * 5.7)));
   if (x.y < fl) { x.y = fl; float j = max(-v.y, 0.); v.y = max(v.y, 0.); vec2 t = v.xz; float s = length(t); if (s > 1e-7) v.xz -= t * min(1., uSlip.y * j / s); }
   if (uHold.z > .5) { ivec2 h = c - ivec2(uHold.xy + .5); if (abs(h.x) < 3 && abs(h.y) < 3) { vec3 to = uHand + uOff[(h.y + 2) * 5 + h.x + 2]; to.y = max(to.y, fl); v = uHandV; x = mix(x, to, .25); } }
-  oX = vec4(x, 1.); oV = vec4(v, 0.);
+  oX = exactly(vec4(x, 1.)); oV = exactly(vec4(v, 0.));
 }`;
 
 /* one smooth surface through the net: cubic B-splines, so the folds have no corners */
 const SPLINE = `
-const ivec2 S = ivec2(${NX}, ${NZ}); uniform sampler2D uX;
-vec3 at(ivec2 i){ ivec2 m = S - 1, c = clamp(i, ivec2(0), m); vec3 p = texelFetch(uX, c, 0).xyz; ivec2 o = c - i; if (o.x != 0 || o.y != 0) p = 2. * p - texelFetch(uX, clamp(c + o, ivec2(0), m), 0).xyz; return p; }
+const ivec2 S = ivec2(${NX}, ${NZ}); uniform EXACT uX;
+vec3 at(ivec2 i){ ivec2 m = S - 1, c = clamp(i, ivec2(0), m); vec3 p = exact(uX, c).xyz; ivec2 o = c - i; if (o.x != 0 || o.y != 0) p = 2. * p - exact(uX, clamp(c + o, ivec2(0), m)).xyz; return p; }
 vec4 bs(float t){ float a = 1. - t; return vec4(a*a*a, 3.*t*t*t - 6.*t*t + 4., -3.*t*t*t + 3.*t*t + 3.*t + 1., t*t*t) / 6.; }
 vec4 bd(float t){ float a = 1. - t; return vec4(-a*a, 3.*t*t - 4.*t, -3.*t*t + 2.*t + 1., t*t) / 2.; }
 vec3 surf(vec2 g){ ivec2 i = ivec2(floor(g)); vec4 a = bs(g.x - float(i.x)), b = bs(g.y - float(i.y)); vec3 p = vec3(0.); for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) p += a[x] * b[y] * at(i + ivec2(x - 1, y - 1)); return p; }`;
@@ -205,12 +205,12 @@ void main(){
 }`;
 /* how closed in each spot of cloth is, above and below, found on the net itself: no noise, no screen tricks */
 const CLOSED = `
-const ivec2 S = ivec2(${NX}, ${NZ}); uniform sampler2D uX, uN;
+const ivec2 S = ivec2(${NX}, ${NZ}); uniform EXACT uX; uniform sampler2D uN;
 void main(){
-  ivec2 c = ivec2(gl_FragCoord.xy); vec3 p = texelFetch(uX, c, 0).xyz, n = normalize(texture(uN, gl_FragCoord.xy / vec2(S)).xyz); vec2 occ = vec2(0.); float w = 0.;
+  ivec2 c = ivec2(gl_FragCoord.xy); vec3 p = exact(uX, c).xyz, n = normalize(texture(uN, gl_FragCoord.xy / vec2(S)).xyz); vec2 occ = vec2(0.); float w = 0.;
   for (int r = 0; r < 5; r++) { float R = float(r * r) * .9 + 2.; for (int k = 0; k < 10; k++) {
     float a = (float(k) + .5 * float(r)) * .62832; ivec2 q = c + ivec2(round(vec2(cos(a), sin(a)) * R)); w += 1.; if (q.x < 0 || q.y < 0 || q.x >= S.x || q.y >= S.y) continue;
-    vec3 d = texelFetch(uX, q, 0).xyz - p; float l = length(d); d /= l + 1e-6; float e = dot(d, n), fall = 1. / (1. + l * l * 5.); occ += max(vec2(e, -e) - .06, 0.) * fall;
+    vec3 d = exact(uX, q).xyz - p; float l = length(d); d /= l + 1e-6; float e = dot(d, n), fall = 1. / (1. + l * l * 5.); occ += max(vec2(e, -e) - .06, 0.) * fall;
   } }
   vec2 fl = max(vec2(-n.y, n.y), 0.) * exp(-p.y * 3.); o = vec4(1. - clamp(occ / w * 2.6, 0., .94), 1. - fl * .75);
 }`;
@@ -405,7 +405,7 @@ start(async () => {
   await settle(gl);
 
   /* textures and buffers */
-  const f32 = { filter: gl.NEAREST, format: 'rgba32f' };
+  const f32 = { filter: gl.NEAREST, format: 'exact' };
   const nets = [0, 1].map(() => { const x = texture(gl, null, { w: NX, h: NZ, ...f32 }), v = texture(gl, null, { w: NX, h: NZ, ...f32 }), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x.tex, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, v.tex, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); return { x, v, fb }; });
   let net = 0; const flat = gl.createVertexArray();
   const tex3 = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R16F, GRID.nx, GRID.ny, GRID.nz); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v); return { tex: t, target: gl.TEXTURE_3D }; };
@@ -480,7 +480,7 @@ start(async () => {
   /* ------------------------------------------------ the cloth */
   /* the net lives on the graphics card; a copy comes back a few times a second, and never makes anybody wait */
   const pts = new Float32Array(NX * NZ * 4); let pbo = null, fence = null;
-  const ask = () => { pbo = gl.createBuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, nets[net].fb); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, pts.byteLength, gl.STREAM_READ); gl.readPixels(0, 0, NX, NZ, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); };
+  const ask = () => { pbo = gl.createBuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, nets[net].fb); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, pts.byteLength, gl.STREAM_READ); gl.readPixels(0, 0, NX, NZ, ...nets[net].x.read, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); };
   const ready = () => pbo && (CAP || gl.clientWaitSync(fence, 0, 0) !== gl.TIMEOUT_EXPIRED);
   const answer = () => { gl.deleteSync(fence); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pts); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(pbo); pbo = null; measure(); };
   /* a cloth arrives gathered: every row is laid out in uneven pleats that keep the thread at its true length */

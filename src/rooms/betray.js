@@ -6,7 +6,7 @@
  * Nothing in this room is sent or saved. The film (?cap) and ?example show an invented visitor, never a real one.
  */
 import { Stage, CAP, store, params, calm, warming } from '../engine/stage.js';
-import { room, start, el } from '../engine/frame.js';
+import { room, start, el, typeset } from '../engine/frame.js';
 import { warm } from '../engine/gl.js';
 import { clamp, damp, Spring } from '../engine/math.js';
 import { sound } from '../engine/audio.js';
@@ -23,7 +23,7 @@ start(async () => {
   const BG = getComputedStyle(document.body).getPropertyValue('--bg').trim(), st = new Stage({ budget: 5.5 }), canvas = st.canvas, host = st.host, desk = new Desk(canvas), awake = CAP ? null : warming(host); if (awake) canvas.style.visibility = 'hidden';   // an undrawn canvas is black
   canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'An open folder with two pages about you, typed while you watch. The same words follow as text.');
   const faces = ["400 16px 'Courier Prime'", "700 16px 'Courier Prime'", ...[500, 600, 700, 800, 900].map((w) => `${w} 16px 'Schibsted Grotesk'`)];
-  const [who] = await Promise.all([example ? EXAMPLE : gather({ gpu: desk.gpu, seen: store.get('seen', []).length, names: Object.fromEntries(ROOMS.map((r) => [r.id, r.word])) }), Promise.race([Promise.all(faces.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 2600))])]);
+  const [who] = await Promise.all([example ? EXAMPLE : gather({ gpu: desk.gpu, seen: store.get('seen', []).length, names: Object.fromEntries(ROOMS.map((r) => [r.id, r.word])) }), typeset(faces)]);
   await warm();
 
   /* ---- what is known, apart from how it is drawn */
@@ -50,14 +50,14 @@ start(async () => {
   function place(w, h, pr) {
     if (w === G.w && h === G.h) { desk.size(w, h, pr, G.fold, G.s); return; }                      // only the drawing resolution changed
     const again = G.w > 0, kx = w / (G.w || w), ky = h / (G.h || h), s = Math.min(w / 1440, h / 900), low = h < 560 && w > h; Object.assign(G, { w, h, s: clamp(s, 0.6, 1.5), q: clamp(pr * 1.75, 2, 3) });
-    G.mode = clean || (w >= 1180 && !low) ? 'desk' : w <= 720 && h >= w ? 'phone' : h > w ? 'over' : 'side'; G.stack = G.mode === 'phone' || G.mode === 'side'; R.ui.dataset.mode = G.mode; const lb = $('.label').getBoundingClientRect(), nx = $('.next').getBoundingClientRect(); let A, B, C = null, pad = 0.058, hi = clamp(15.4 * s, 12, 19), lo = 11.4, more = 0;
+    G.mode = clean || (w >= 1180 && !low) ? 'desk' : w <= 720 && (h >= w || w <= 540) ? 'phone' : h > w ? 'over' : 'side'; G.stack = G.mode === 'phone' || G.mode === 'side'; R.ui.dataset.mode = G.mode; const lb = $('.label').getBoundingClientRect(), nx = $('.next').getBoundingClientRect(); let A, B, C = null, pad = 0.058, hi = clamp(15.4 * s, 12, 19), lo = 11.4, more = 0;
     if (clean) { const ox = (w - 1440 * s) / 2, oy = (h - 900 * s) / 2; C = [ox + 62 * s, oy + 176 * s, 218 * s]; A = [ox + 336 * s, oy + 38 * s, 540 * s, 824 * s]; B = [ox + 862 * s, oy + 54 * s, 522 * s, 800 * s]; G.fold = ox + 308 * s; hi = 16.6 * s; lo = 6; more = 142 * s; }
     else if (G.mode === 'desk') { const L = lb.right + 44 * s, top = 60 + 14 * s, right = w - 28 * s, all = Math.min(right - L, 1110 * s), x = L + (right - L - all) * 0.4, wa = all * 0.523, foot = nx.top - 16; A = [x, top, wa, h - 12 - 26 * s - top]; B = [x + wa - 14 * s, top + 10 * s, all - wa + 14 * s, foot - top - 10 * s]; const cw = clamp(206 * s, 130, L - 70); C = [32 + (L - 60 - cw) / 2, top + 34 * s, cw]; if (C[1] + cw * 1.2 > lb.top - 8) C = null; G.fold = L - 19 * s; more = wa * 0.24; bar.style.cssText = `left:${B[0] + 26 * s}px;top:${(foot + h - 12) / 2 - 22}px`; }
     else if (G.mode === 'over') { const top = 64, foot = lb.top - 26, wa = (w - 32) * 0.515; A = [18, top, wa, foot - top]; B = [18 + wa - 12, top + 10, w - 36 - wa + 12, foot - top - 18]; C = [w * 0.44, lb.top + 4, 138]; G.fold = 0; hi = clamp(wa * 0.034, 13.6, 18); more = wa * 0.24; bar.style.cssText = `right:24px;top:${lb.top + 8}px`; }
-    else if (G.mode === 'side') { const L = (low ? Math.max(lb.right, 236) : lb.right) + 30, wa = Math.min(w - L - 16, 620), top = low ? 46 : 64, foot = low ? h - 24 : nx.top - 14; A = B = [L + (w - L - 16 - wa) / 2, top, wa, foot - top]; G.fold = L - 14; hi = 15; lo = 12.4; bar.style.cssText = `left:${lb.left}px;top:${low ? 52 : 84}px`; }
-    else { const top = 50, foot = lb.top - 58; A = B = [10, top, w - 20, foot - top]; G.fold = 0; pad = 0.05; hi = 13.6; lo = 12; bar.style.cssText = `left:10px;right:10px;top:${foot + 7}px`; }
+    else if (G.mode === 'side') { const L = (low ? Math.max(lb.right, 236) : lb.right) + 30, wa = Math.min(w - L - 16, 620), top = low ? 46 : 64, foot = low ? h - 24 : nx.top - 14; A = B = [L + (w - L - 16 - wa) / 2, top, wa, foot - top]; G.fold = L - 14; hi = 15; lo = 12.4; bar.style.cssText = `left:${lb.left}px;top:${low ? (h < 300 ? 46 : 52) : 84}px`; }
+    else { const top = 50, foot = Math.min(lb.top, nx.top) - 58; A = B = [10, top, w - 20, foot - top]; G.fold = 0; pad = 0.05; hi = 13.6; lo = 12; bar.style.cssText = `left:10px;right:10px;top:${foot + 7}px`; }
     ashes.style.left = `${(A[0] + B[0] + B[2]) / 2}px`; ashes.style.top = `${A[1] + A[3] * 0.44}px`; G.view = [A[1], A[1] + A[3]]; const fs = (G.fs = fit(P1.lines, A[2], A[3], hi, lo, pad, more)); if (G.stack) { const H = Math.max(A[3], need(P1.lines, A[2], fs, pad) + 6); A = [A[0], A[1], A[2], H]; B = [B[0], B[1], B[2], Math.max(B[3], Math.min(H, 640))]; }
-    const long = G.stack && Math.max(A[3], B[3]) > G.view[1] - G.view[0] + 1; desk.slit[0] = long ? G.view[0] - 2 : -1; desk.slit[1] = long && !low ? G.view[1] + 4 : 1e5;   // two flaps of the folder, for the top bar and the buttons
+    const long = G.stack && Math.max(A[3], B[3]) > G.view[1] - G.view[0] + 1; desk.slit[0] = long ? G.view[0] - 2 : -1; desk.slit[1] = long && (!low || G.mode === 'phone') ? G.view[1] + 4 : 1e5;   // two flaps of the folder, for the top bar and the buttons
     desk.size(w, h, pr, G.fold, G.s); desk.bar = clean ? 0 : 1; G.pad = pad;
     const set = (p, [x, y, pw, ph], rot, up = 0) => { for (const q of p.spots || []) { q[0] *= pw / p.w; q[1] *= ph / p.h; } p.w = pw; p.h = ph; p.up = up; p.home = [x + pw / 2, y + ph / 2, rot]; p.hole = up ? 0 : 4.3 * clamp(s, 0.7, 1.3); p.crease = up ? 0 : 1; p.gone = state === 'gone'; };
     set(one, A, G.stack ? -0.004 : -0.0065); set(two, B, G.stack ? 0.006 : 0.0085); card.gone = !C || state === 'gone'; if (C) { set(card, [C[0], C[1], C[2], C[2] * 1.18], -0.046, C[2] * 0.105); if (card.sheet) desk.drop(card.sheet); card.sheet = photo(card.w, card.h, G.q, card.up); }

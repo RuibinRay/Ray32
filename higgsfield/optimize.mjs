@@ -5,10 +5,9 @@
  *   node higgsfield/optimize.mjs --force              all of it again
  *   node higgsfield/optimize.mjs --from X --to Y      other folders (used to test this file without spending)
  *
- * Reads   higgsfield/renders/x-<one|two|three|four>-<face|mask|bone>.*, f-<place>.*, fly-<n>-<place>.mp4
- * Writes  assets/photo/*.webp and *.mp4, and src/photos.js: the list the rooms look at. A ninja only appears in that
- *         list once all three of its pictures are there, the flight only once all eight films are there,
- *         so a half finished batch never shows up on the site.
+ * Reads   higgsfield/renders/x-<one|two|three|four>-<face|mask|bone>.*
+ * Writes  assets/photo/*.webp, and src/photos.js: the list X-RAY looks at. A ninja only appears in that list once all
+ *         three of its pictures are there, so a half finished batch never shows up on the site.
  *
  * The three pictures of a ninja go through the darkroom together (darkroom.mjs): laid exactly on top of one another, the
  * same vermilion behind all of them, the same size of head for all four (cast.mjs). That takes some ten seconds each,
@@ -19,7 +18,6 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { SHOTS } from './shots.mjs';
 import { CAST, eyes } from './cast.mjs';
 import { WALL, open, print, lay, move, shape, backdrop } from './darkroom.mjs';
 
@@ -28,13 +26,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), flag = (n) => { const i = argv.indexOf('--' + n); return i > -1 ? argv[i + 1] : undefined; };
 const FORCE = argv.includes('--force'), FROM = path.resolve(flag('from') || path.join(ROOT, 'higgsfield/renders')), TEST = flag('to'), OUT = path.resolve(TEST || path.join(ROOT, 'assets/photo')), LIST = TEST ? path.join(OUT, 'photos.js') : path.join(ROOT, 'src/photos.js');
 
-const find = (id) => { for (const e of ['png', 'jpg', 'jpeg', 'webp', 'mp4']) { const f = path.join(FROM, `${id}.${e}`); if (fs.existsSync(f)) return f; } return null; };
+const find = (id) => { for (const e of ['png', 'jpg', 'jpeg', 'webp']) { const f = path.join(FROM, `${id}.${e}`); if (fs.existsSync(f)) return f; } return null; };
 const out = (n) => path.join(OUT, n), kb = (f) => Math.round(fs.statSync(f).size / 1024);
 const fresh = (src, dst) => !FORCE && fs.existsSync(dst) && fs.statSync(dst).mtimeMs >= fs.statSync(src).mtimeMs;
 /* write next to it, then swap: on Windows a file that is still being read cannot be written over */
 const swap = async (dst, write) => { const tmp = dst.replace(/(\.\w+)$/, '.tmp$1'); await write(tmp); fs.renameSync(tmp, dst); };
-const ff = (args) => new Promise((ok, no) => { const c = spawn('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'] }); let e = ''; c.stderr.on('data', (d) => (e += d)); c.on('error', no); c.on('close', (k) => (k ? no(new Error(e.trim().slice(0, 400))) : ok())); });
-const each = async (list, n, fn) => { let i = 0; await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) await fn(list[i++]); })); };
 
 fs.mkdirSync(OUT, { recursive: true });
 const made = [], jobs = [];
@@ -68,32 +64,12 @@ async function edge(file) {
   return '#' + sum.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
 
-/* ---- stills: one for wide screens, one with the middle only for tall ones. Where the film is there, its own first picture is used, so that nothing moves when it takes over */
-const films = SHOTS.filter((s) => s.kind === 'film'), have = films.filter((s) => find(s.id)), filmed = new Set(have.map((s) => s.start));
-const stills = SHOTS.filter((s) => (s.kind || 'image') === 'image' && s.id.startsWith('f-') && find(s.id));
-await each(stills.filter((s) => !filmed.has(s.id)), 3, async (s) => {
-  const src = find(s.id), wide = out(s.id + '.webp'), tall = out(s.id + '-tall.webp');
-  if (!fresh(src, wide)) { await swap(wide, (t) => sharp(src).resize({ width: 2048, height: 1152, fit: 'cover' }).webp({ quality: 84, effort: 5 }).toFile(t)); made.push(wide); }
-  if (!fresh(src, tall)) { await swap(tall, (t) => sharp(src).resize({ width: 1000, height: 1152, fit: 'cover' }).webp({ quality: 80, effort: 5 }).toFile(t)); made.push(tall); }
-});
-
-/* ---- films: in the size they were made in (1888 x 1072), a key frame every sixth picture, so that scrolling can stop anywhere. Upright phones get the middle strip */
-await each(have, 2, async (s) => {
-  const src = find(s.id), wide = out(s.id + '.mp4'), tall = out(s.id + '-tall.mp4');
-  const enc = (vf, crf) => ['-i', src, '-an', '-vf', vf, '-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf), '-g', '6', '-keyint_min', '6', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-movflags', '+faststart'];
-  if (!fresh(src, wide)) { await swap(wide, (t) => ff([...enc('null', 26), t])); made.push(wide); }
-  if (!fresh(src, tall)) { await swap(tall, (t) => ff([...enc('crop=604:ih', 26), t])); made.push(tall); }
-  const first = [out(s.start + '.webp'), out(s.start + '-tall.webp')]; if (first.some((o) => !fresh(src, o))) { const png = path.join(OUT, `.${s.id}.png`); await ff(['-i', src, '-frames:v', '1', png]); const m = await sharp(png).metadata(); await swap(first[0], (t) => sharp(png).webp({ quality: 86, effort: 5 }).toFile(t)); await swap(first[1], (t) => sharp(png).extract({ left: Math.round((m.width - 604) / 2), top: 0, width: 604, height: m.height }).webp({ quality: 84, effort: 5 }).toFile(t)); fs.rmSync(png); made.push(...first); }
-});
-
 /* ---- the list for the rooms. The lids were traced on one certain portrait: for another one they are left out */
 const book = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'higgsfield/manifest.json'), 'utf8')).images; } catch { return {}; } })();
 const people = []; for (const k of ['one', 'two', 'three', 'four']) if (['face', 'mask', 'bone'].every((l) => fs.existsSync(out(`x-${k}-${l}.webp`)))) people.push({ id: k, edge: await edge(out(`x-${k}-mask.webp`)), ...(book[`x-${k}-face`]?.job_id === CAST[k].job ? { eyes: eyes(k) } : {}) });
-const chain = have.length === films.length && films.length ? films.map((s) => s.id) : [];
-const text = `/* Written by higgsfield/optimize.mjs. Which photographs and films have arrived; empty until the first batch is made. */\nexport const NINJAS = ${JSON.stringify(people)};\nexport const FLIGHT = ${JSON.stringify(chain)};\n`;
+const text = `/* Written by higgsfield/optimize.mjs. Which photographs have arrived; empty until the first batch is made. */\nexport const NINJAS = ${JSON.stringify(people)};\n`;
 if (!fs.existsSync(LIST) || fs.readFileSync(LIST, 'utf8') !== text) fs.writeFileSync(LIST, text);
 
 for (const f of made) jobs.push(`  ${path.basename(f).padEnd(28)} ${String(kb(f)).padStart(6)} KB`);
 if (jobs.length) console.log(jobs.sort().join('\n'));
-console.log(`\n  ${stills.length + 3 * people.length} pictures and ${have.length} of ${films.length} films found, ${made.length} files written.`);
-console.log(`  On the site now: ${people.length} photographed ninjas, ${chain.length ? 'the filmed flight' : 'no filmed flight yet'}.\n`);
+console.log(`\n  ${3 * people.length} pictures found, ${made.length} files written. On the site now: ${people.length} photographed ninjas.\n`);

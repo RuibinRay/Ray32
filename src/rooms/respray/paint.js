@@ -13,10 +13,11 @@ export const NOZZLE = [0.1022, 0.4017], HOSE = [0.6146, 0.9], GUN_RATIO = 480 / 
 /**
  * Droplets land one after another at random places. Each pixel remembers how much of the sheet was already covered when
  * its own droplet arrived, so asking "is there paint here?" is one comparison, and 40% paint is 40% of the pixels.
+ * The last twentieth are single pixels, which almost every droplet misses: they get their turn by lot, in half the time.
  */
 function landing(size, rnd) {
   const n = size * size, u = new Uint8Array(n).fill(255); let left = n;
-  while (left > n * 0.003) {
+  while (left > n * 0.05) {
     const z = rnd(), r = z < 0.0006 ? 3.4 + rnd() * 3.2 : z < 0.009 ? 1.8 + rnd() * 1.5 : 0.52 + rnd() * 0.72;
     const cx = rnd() * size, cy = rnd() * size, x0 = Math.floor(cx - r), y0 = Math.floor(cy - r), v = Math.min(254, (1 - left / n) * 255), k = Math.ceil(r * 2) + 1;
     for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) {
@@ -24,6 +25,7 @@ function landing(size, rnd) {
       const at = ((y0 + j + size) % size) * size + ((x0 + i + size) % size); if (u[at] === 255) { u[at] = v; left--; }
     }
   }
+  for (let i = 0; i < n; i++) if (u[i] === 255) u[i] = 242 + rnd() * 13;
   return u;
 }
 
@@ -74,7 +76,7 @@ void main(){ vec2 f = gl_FragCoord.xy / uSize, d = (abs(f - uRect.xy) - uRect.zw
   float c = uCol.a * smoothstep(-1.5, 1.5, s) * exp(-max(s, 0.) / 62.) * (.35 + vnoise(f * uPx * .012 + uCol.rg * 9.)); o = vec4(uCol.rgb * c, c); }`;
 
 const BOOTH_F = `${COMMON}
-uniform vec2 uView, uNoz; uniform vec4 uMist, uQuiet, uQuiet2; uniform float uPr, uPaint, uWet, uT; uniform sampler2D uFilm;
+uniform vec2 uView, uNoz; uniform vec4 uMist, uQuiet, uQuiet2, uQuiet3; uniform float uPr, uPaint, uWet, uT; uniform sampler2D uFilm;
 float box(vec2 p, vec2 c, vec2 h, float r){ vec2 d = abs(p - c) - h + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
 float moist(vec2 f){ return texture(uFilm, f).r; }
 vec2 slope(vec2 f, vec2 t){ return vec2(moist(f + vec2(t.x, 0)) - moist(f - vec2(t.x, 0)), moist(f + vec2(0, t.y)) - moist(f - vec2(0, t.y))); }
@@ -83,12 +85,12 @@ vec3 wall(vec2 p, vec2 q){
   float S = uBox.z < 480. ? 3000. : uBox.z * .5, x = (fract((p.x - mid.x) / S + (uBox.z < 480. ? .5 : 0.)) - .5) * S; x = S * .5 - abs(x) > 3. ? 9. : (x > 0. ? x - S * .5 : x + S * .5);   /* seams between the sheets of the wall */
   c *= 1. - .13 * smoothstep(1.1, .2, abs(x)) ; c += .05 * smoothstep(1.1, .2, abs(x - 1.5));
   vec2 g = p * uGrain, f = toField(q), e = step(vec2(0), f) * step(f, vec2(1)); float u = texture(uDrops, g).r, in_ = e.x * e.y;
-  vec2 aw = smoothstep(vec2(170., 90.), vec2(0.), max(vec2(0), abs(p - uQuiet.xy) - uQuiet.zw)), nx = smoothstep(vec2(120., 60.), vec2(0.), max(vec2(0), abs(p - uQuiet2.xy) - uQuiet2.zw)); float cap = .62 * (1. - .75 * max(aw.x * aw.y, nx.x * nx.y));     /* less of it behind the label and the next link */
+  vec2 aw = smoothstep(vec2(170., 90.), vec2(0.), max(vec2(0), abs(p - uQuiet.xy) - uQuiet.zw)), nx = smoothstep(vec2(120., 60.), vec2(0.), max(vec2(0), abs(p - uQuiet2.xy) - uQuiet2.zw)), up = smoothstep(vec2(90., 46.), vec2(0.), max(vec2(0), abs(p - uQuiet3.xy) - uQuiet3.zw)); float cap = .62 * (1. - .75 * max(max(aw.x * aw.y, nx.x * nx.y), up.x * up.y));     /* less of it behind the label, the next link and the menu */
   vec4 old = texture(uWall, f) * in_; float a = 1. - (1. - old.a) * 1., live = 1. - exp(-.34 * texture(uField, f).r * in_ * uPaint);
   c = mix(c, old.rgb / max(old.a, .001), smoothstep(u, u + .2, a * 1.1) * cap); c = mix(c, uTin, smoothstep(u, u + .2, live * 1.15) * cap);
   for (int k = 0; k < 2; k++) {                                                                                                   /* the rack */
     float y = uBox.y + uBox.w * (k == 0 ? .2 : .8), v = (p.y - y) / 4.; c *= 1. - .2 * exp(-pow((p.y - y - 11.) / 6., 2.)) * step(1., abs(v));
-    if (abs(v) < 1.) { float h = 1. - abs(v + .35) / 1.35; c = mix(vec3(.40, .395, .385), vec3(.97, .965, .95), h * h) * mix(1.02, .93, s.y); c = mix(c, old.rgb / max(old.a, .001), .4 * smoothstep(u, u + .3, old.a)); }
+    if (abs(v) < 1.) { float h = 1. - abs(v + .35) / 1.35; c = mix(mix(vec3(.40, .395, .385), vec3(.74, .73, .71), aw.x * aw.y) /* no dark line through the words of the label */, vec3(.97, .965, .95), h * h) * mix(1.02, .93, s.y); c = mix(c, old.rgb / max(old.a, .001), .4 * smoothstep(u, u + .3, old.a)); }
   }
   float far = box(p, mid + vec2(4., 20.), uBox.zw * .5 - 6., 10.), near = box(p, mid + vec2(1., 4.), uBox.zw * .5, 3.), side = box(p, mid + vec2(1., 1.5), uBox.zw * .5 + 1.5, 1.);
   c *= 1. - .34 * (1. - .85 * nx.x * nx.y) * exp(-max(far, 0.) / 30.); c *= 1. - .34 * exp(-max(near, 0.) / 5.); /* the shadow of the sheet is lighter where the next link stands in it */ return mix(c, vec3(.60, .585, .56) * (p.y > mid.y ? .82 : 1.12), step(side, 0.));
@@ -176,7 +178,7 @@ export function paintshop(canvas, { gun0, gun1, mask }) {
     draw(s, w, h, pr) {
       flush(); packRuns(s.runs); const view = [w, h];
       pass(gl, P.film, { uA: field, uStep: [1.5 / field.w, 0], uSize: [filmA.w, filmA.h], uFirst: 1 }, filmA); pass(gl, P.film, { uA: filmA, uStep: [0, 1.5 / field.h], uSize: [filmB.w, filmB.h], uFirst: 0 }, filmB);
-      pass(gl, P.booth, { ...shared(s), uFilm: filmB, uView: view, uPr: pr, uPaint: s.paint, uWet: s.wet, uT: s.t % 600, uMist: s.mist, uNoz: s.gun.pos, uQuiet: s.quiet, uQuiet2: s.quiet2 });
+      pass(gl, P.booth, { ...shared(s), uFilm: filmB, uView: view, uPr: pr, uPaint: s.paint, uWet: s.wet, uT: s.t % 600, uMist: s.mist, uNoz: s.gun.pos, uQuiet: s.quiet, uQuiet2: s.quiet2, uQuiet3: s.quiet3 });
       const g = s.gun; if (g.alpha < 0.01) return;
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(vao);
       const base = { uView: view, uAnchor: NOZZLE, uSize: g.size, uRot: g.rot, uG0: G0, uG1: G1, uMask: GM, uTin: s.tin, uTrig: g.trig, uLevel: g.level, uSlosh: g.slosh }, lift = g.size[1] * (0.07 + 0.05 * g.back);

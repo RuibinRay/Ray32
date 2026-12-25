@@ -12,10 +12,17 @@ export function rest(v) { wanted.delete(v); v.pause(); }
 for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, again, { passive: true, capture: true });
 addEventListener('pageshow', again); document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
 
-/** The graphics were taken away while the page was in the background: load it again as soon as somebody looks. Never twice within half a minute. */
-export function guard(canvas) {
+/**
+ * The graphics were taken away while the page was in the background: load it again as soon as somebody looks. Never twice within
+ * half a minute, or it would go on like that for ever: then the event 'gone' says that this page has to do without them.
+ * careful: strangers' shaders run here, so what was lost before somebody's eyes is not tried again.
+ */
+const watched = new WeakSet(); let leaving = false;   // a page can have several canvases, and a phone takes them all at once
+export function guard(canvas, careful = false) {
+  if (watched.has(canvas)) return; watched.add(canvas);
   canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault(); const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); let last = 0; try { last = +sessionStorage.getItem('ray.again') || 0; sessionStorage.setItem('ray.again', Date.now()); } catch { return; } if (Date.now() - last > 30000) location.reload(); };
+    e.preventDefault(); const asleep = document.hidden;
+    const back = () => { if (document.hidden || leaving) return; leaving = true; document.removeEventListener('visibilitychange', back); let last = Date.now(); try { last = +sessionStorage.getItem('ray.again') || 0; sessionStorage.setItem('ray.again', Date.now()); } catch { /* it cannot be remembered, so it is not tried */ } if ((asleep || !careful) && Date.now() - last > 30000) location.reload(); else dispatchEvent(new Event('gone')); };
     document.addEventListener('visibilitychange', back); setTimeout(back, 400);
   });
 }

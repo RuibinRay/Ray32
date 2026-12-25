@@ -10,6 +10,7 @@ import zlib from 'node:zlib';
 import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import { TARGET } from './target.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.argv[2] || process.env.PORT || 4187);
@@ -26,7 +27,7 @@ async function bundle(rel, res) {
   const entry = path.join(ROOT, 'src', rel);
   try {
     const out = await esbuild.build({
-      entryPoints: [entry], bundle: true, format: 'esm', target: 'es2022', write: false, sourcemap: 'inline',
+      entryPoints: [entry], bundle: true, format: 'esm', target: TARGET, write: false, sourcemap: 'inline',
       loader: { '.glsl': 'text', '.wgsl': 'text' }, logLevel: 'silent', absWorkingDir: ROOT,
     });
     res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-store' }).end(out.outputFiles[0].contents);
@@ -38,7 +39,7 @@ async function bundle(rel, res) {
 }
 
 /* a browser that leaves in the middle of a film must not leave the file open behind it */
-const send = (req, res, file, part) => { if (req.method === 'HEAD') res.end(); else pipeline(fs.createReadStream(file, part), res, () => {}); };
+const send = (req, res, file, part) => { if (req.method === 'HEAD') res.end(); else if (!res.destroyed && !res.closed) pipeline(fs.createReadStream(file, part), res, () => {}); };
 
 http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -56,7 +57,7 @@ http.createServer((req, res) => {
     const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
     const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
     const head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-store' };
-    if (DIST && !range && /text|javascript|json|svg/.test(type) && /gzip/.test(req.headers['accept-encoding'] || '')) { const b = zlib.gzipSync(fs.readFileSync(file)); res.writeHead(200, { 'content-type': type, 'content-encoding': 'gzip', 'content-length': b.length, 'cache-control': 'max-age=600' }).end(b); return; }
+    if (DIST && !range && /text|javascript|json|svg|gltf|octet/.test(type) && /gzip/.test(req.headers['accept-encoding'] || '')) { const b = zlib.gzipSync(fs.readFileSync(file)); res.writeHead(200, { 'content-type': type, 'content-encoding': 'gzip', 'content-length': b.length, 'cache-control': 'max-age=600' }).end(b); return; }
     if (range) {
       const start = range[1] ? Number(range[1]) : 0;
       const end = range[2] ? Number(range[2]) : st.size - 1;

@@ -15,11 +15,4 @@
 .way:has(button:focus-visible) b { opacity: 0; } .way button:focus-visible em { opacity: 1; }
 @media (hover: hover) { .way:has(button:hover) b { opacity: 0; } .way button:hover em { opacity: 1; } .way button:hover i { height: 21px; margin-bottom: 9px; } }
 @media (max-width: 1080px) { .way { grid-template-columns: repeat(8, minmax(0, 1fr)); width: min(352px, 100vw - 32px); } .way::before { left: 6.25%; right: 6.25%; } }
-/* no room for two buttons beside the link to the next room: the second one goes on top of the first */
-@media (max-width: 359px) { .room[data-room=foray] .label .acts { flex-wrap: wrap-reverse; max-width: 215px; } }
 @media (max-width: 940px) { .room[data-room=foray] #ui { bottom: auto; top: 74px; } .way b, .way em { bottom: auto; top: 32px; } .way b { top: 21px; } }
-/* The first view out of focus, from two tiny pictures. It is there with the first paint and stays until the real picture lies over it, so the page simply comes into focus. */
-.room[data-room=foray]:not(.aloft) #stage::before { content: ''; position: absolute; inset: -5%; background: url("data:image/webp;base64,UklGRuwAAABXRUJQVlA4IOAAAACwBQCdASokABQAPrlWok2nJKMiKrgIAOAXCWMAvzgdox3+U5hXAO6YRbAeznTTc9rR+QvTXJAA/vawmVegzvMUHMft57px43X4rhsI1AaqfcopubNkTvmY9F9j7fm+m6/XonlET1Xx2Y2XobyORkCLe8M2Ujy9YhEt6074QlCNxBkaqYIpR4RxfthLreqXw5vyEpxHacdb/6Y7dVjx93adE09rfIT+5jI0ITYoxmlSrBLr6+S6uSNiE98ieVF7G63RiwWN7S3JIg8hsv/M5axf0wTnSZUKZX1KEonR834AAA==") center / auto 100% no-repeat; filter: blur(16px); }
-@media (orientation: portrait) { .room[data-room=foray]:not(.aloft) #stage::before { background-image: url("data:image/webp;base64,UklGRrgBAABXRUJQVlA4IKwBAAAQCgCdASorADAAPq1InEomJKKhtVVdUMAViWYAsv/fRyBsvNAFvqvDoj6caG5Gjv2np5ujsQ7sQLjNKy+337P/ikWkpIhdfxGyu8P45qTAnHv3t0SH2ODtgADLTavBnMPkI9GrM2sr7cSJeS40ZQ7cgF9GqYtz5YvetPzGFYwJvkSwrJQyizt22GVDQHSor5DSpVLwszJbCknQW1tN49ZygFsMD9fEAtInstReIDGJOURN8vvWweWfYK/O0Ou9N4hH2RETItlA1OkBWUNVoGga8khajDdjssJEIodvWFNIwIYojPJoToGBZib/3ytzK1iHxKLI5wKMgS0waFT2YZo/sgSIx89iUOv6/VYrndvn//p/xbJ9DbvP+zomvFbZ38f8SggfgT2IQ3qWXvAYB4+HsSXfWxR7CcQWkgX9SnSUGW6wslv9XDw9vNcLdTN1f68f1/wR8215JX7cj3q+uzy2j92ytX28G360CandpOcS1MQBa5Wjyh+VjrsUnerruMh8Vkyk5GiD8dXeEjFLg4dSQHU3ysSMVvIYshxLrpR+iqU9j+6TabsJ9XYAAA=="); } }
-.room[data-room=foray] #stage { overflow: clip; }
-.room[data-room=foray] .haze { display: none; }

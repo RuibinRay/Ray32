@@ -27,6 +27,7 @@ export function player(song, sound, onStep) {
     }
   }
   /* a timer, because the sound has to go on when the tab is in the background and no frames are drawn */
+  sound.plays = true;
   const pump = () => { if (!running || !audible) return; book(); timer = setTimeout(pump, document.hidden ? 700 : 25); };
   function clockOver() {
     const left = last < 0 ? 0.05 : Math.max(0.02, at - (audible ? sound.ctx.currentTime : t)), want = !!(sound.on && moving && running && boot()); if (want === audible) return;
